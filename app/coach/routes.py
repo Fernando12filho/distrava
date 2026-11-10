@@ -9,7 +9,7 @@ from flask import Blueprint, Response, abort, current_app, jsonify, redirect, re
 from sqlalchemy import func
 
 from app import analytics
-from app.coach import agent, assistant, board, hard_sets, progression, rebalancer, rules, set_log, volume
+from app.coach import agent, assistant, board, goals, hard_sets, progression, rebalancer, rules, set_log, volume
 from app.coach import profile as coach_profile
 from app.coach import tools as coach_tools
 from app.coach.keystore import KeystoreUnavailable
@@ -24,6 +24,7 @@ from app.models import (
     ActivityStream,
     CoachConversation,
     CoachExercise,
+    CoachGoal,
     CoachProposal,
     CoachSession,
     CoachSessionItem,
@@ -556,6 +557,9 @@ def _coach_view(db, week_start, sessions, days, units):
                 "reply": p.reply,
                 "note": _THREAD_NOTES.get(p.status),
                 "steps": p.steps or [],
+                # AC-17: option buttons only while the coach is still waiting.
+                "options": p.question["options"] if p.question and p.resume else [],
+                "ask_url": url_for("coach.ask_coach", week=p.week.week_start.isoformat()),
                 # DS-10: Undo lives beside the answer it undoes, so no card has to stay on the board.
                 "undo_id": p.id if applied is not None and p.id == applied.id else None,
                 # #43: the chat is the same on every week, so a message from another week says which.
@@ -564,6 +568,177 @@ def _coach_view(db, week_start, sessions, days, units):
             for p in (conversation.proposals if conversation else [])
         ],
     }
+
+
+# --- goal (UC-17, AC-21): the app's own questions, never a model call -----------------
+
+
+def _current_goal(db):
+    return db.query(CoachGoal).filter_by(replaced=False).order_by(CoachGoal.id.desc()).first()
+
+
+def _goal_facts(goal, today):
+    """The goal as the coach is told it (AC-22); None when there isn't one."""
+    if goal is None:
+        return None
+    return {
+        "summary": goal.summary,
+        "bigger": goal.bigger,
+        "starts_on": goal.starts_on.isoformat(),
+        "ends_on": goal.ends_on.isoformat() if goal.ends_on else None,
+        "block": goals.block(goal.starts_on, goal.ends_on, today),
+    }
+
+
+def _setup_known(db, profile):
+    return {
+        "goal": profile.goal if profile else None,
+        "runs_per_week": profile.runs_per_week if profile else None,
+        "gym_days_per_week": profile.gym_days_per_week if profile else None,
+        "has_runs": db.query(Activity.id).filter(Activity.activity_type == "Run").first() is not None,
+    }
+
+
+def _goal_view(db, today, units):
+    goal = _current_goal(db)
+    profile = db.query(TrainingProfile).first()
+    answers = dict(goal.answers or {}) if goal else {}
+    asking = goal is None or goal.setup_open
+    question = goals.next_question(answers, _setup_known(db, profile)) if asking else None
+    block = goals.block(goal.starts_on, goal.ends_on, today) if goal else None
+    skipped = [q for q, value in answers.items() if value is None and q != "focus_weeks"]
+    return {
+        "state": "none" if goal is None else "ended" if block and block["ended"] else "set",
+        "summary": goal.summary if goal else None,
+        "bigger": goal.bigger if goal else None,
+        "ends_on": goal.ends_on if goal else None,
+        "block": block,
+        "question": question,
+        # The last screen of setup: what the coach will work from.
+        "review": goal is not None and goal.setup_open and question is None,
+        "skipped": len(skipped),
+        "has_workouts": db.query(Activity.id).first() is not None,
+        "profile": profile,
+        "usual_run": _distance_label(profile.usual_run_meters, units) if profile and profile.usual_run_meters else None,
+        "distance_unit": analytics.convert_distance(0.0, units)[1],
+        "min_date": today.isoformat(),
+    }
+
+
+def _back_to_board(today):
+    try:
+        week_start = board.parse_week_param(request.form.get("week"), today)
+    except ValueError:
+        week_start = week_start_for(today)
+    return redirect(_board_url(week_start), code=303)
+
+
+def _profile_row(db):
+    profile = db.query(TrainingProfile).first()
+    if profile is None:
+        profile = TrainingProfile()
+        db.add(profile)
+    return profile
+
+
+@bp.route("/goal/answers", methods=["POST"])
+def answer_goal_question():
+    db = get_db()
+    today = date.today()
+    goal = _current_goal(db)
+    profile = db.query(TrainingProfile).first()
+    answers = dict(goal.answers or {}) if goal else {}
+    expected = goals.next_question(answers, _setup_known(db, profile))
+    question = request.form.get("question", "")
+    # Only the question on screen: a stale page can't overwrite a later answer.
+    if expected is None or question != expected["id"] or (goal is not None and not goal.setup_open):
+        abort(400)
+
+    if request.form.get("skip"):
+        if expected["required"]:
+            abort(400)
+        answers[question] = None
+    else:
+        units = _get_units(db.query(UserSettings).first())
+        try:
+            value = goals.parse_answer(question, request.form, units, today)
+        except ValueError:
+            abort(400)
+        # Answers are stored as JSON, which has no date.
+        answers[question] = value.isoformat() if hasattr(value, "isoformat") else value
+        if question == "want":
+            if value == "own":
+                answers["want_text"] = goals.own_text(request.form)
+            goal = CoachGoal(summary=goals.summary(answers), starts_on=today)
+            db.add(goal)
+        elif question == "race_date":
+            goal.ends_on = value
+        elif question == "focus_weeks":
+            goal.ends_on = goals.focus_end(goal.starts_on, value) if value else None
+        elif question == "bigger":
+            goal.bigger = value
+        elif question == "days":
+            target = _profile_row(db)
+            target.runs_per_week, target.gym_days_per_week = value["runs"], value["gym"]
+        elif question == "usual_run":
+            _profile_row(db).usual_run_meters = value
+        elif question == "experience":
+            target = _profile_row(db)
+            for field, years in value.items():
+                if years is not None:
+                    setattr(target, field, years)
+        elif question == "avoid":
+            _profile_row(db).avoid = value
+    goal.answers = answers
+    goal.summary = goals.summary(answers)
+    db.commit()
+    return _back_to_board(today)
+
+
+@bp.route("/goal/setup/close", methods=["POST"])
+def close_goal_setup():
+    db = get_db()
+    goal = _current_goal(db)
+    if goal is None:
+        abort(400)
+    goal.setup_open = False
+    db.commit()
+    return _back_to_board(date.today())
+
+
+@bp.route("/goal", methods=["POST"])
+def edit_goal():
+    db = get_db()
+    today = date.today()
+    goal = _current_goal(db)
+    if goal is None:
+        abort(404)
+    summary = (request.form.get("summary") or "").strip()
+    bigger = (request.form.get("bigger") or "").strip()
+    raw_end = (request.form.get("ends_on") or "").strip()
+    try:
+        ends_on = date.fromisoformat(raw_end) if raw_end else None
+    except ValueError:
+        abort(400)
+    if not summary or len(summary) > goals.MAX_TEXT or len(bigger) > goals.MAX_TEXT or (ends_on and ends_on < today):
+        abort(400)
+    goal.summary, goal.bigger, goal.ends_on = summary, bigger or None, ends_on
+    # The words are the user's now; setup answers no longer rewrite them.
+    goal.answers = {**(goal.answers or {}), "want": "own", "want_text": summary}
+    db.commit()
+    return _back_to_board(today)
+
+
+# When a block has ended: the old goal is kept as history and setup starts again.
+@bp.route("/goal/next", methods=["POST"])
+def next_goal():
+    db = get_db()
+    goal = _current_goal(db)
+    if goal is None:
+        abort(400)
+    goal.replaced = True
+    db.commit()
+    return _back_to_board(date.today())
 
 
 def _catalog_entries(db):
@@ -614,6 +789,11 @@ def board_page():
     days = board.build_week_view(week_start, today, sessions)
     _attach_day_workouts(db, days, sessions, week_start, units)
     coach = _coach_view(db, week_start, sessions, days, units)
+    goal = _goal_view(db, today, units)
+    plan_week = None
+    if goal["state"] == "set" and not coach["pending"] and _first_changeable_day(week_start, today) < DAYS_PER_WEEK:
+        started = week_start <= today and today.weekday() > 0
+        plan_week = "Plan the rest of this week" if started else "Plan this week"
     if selected:
         _attach_exercise_choices(db, selected)
 
@@ -621,6 +801,8 @@ def board_page():
         "coach.html",
         days=days,
         coach=coach,
+        goal=goal,
+        plan_week=plan_week,
         week_start=week_start,
         week_number=week_start.isocalendar()[1],
         range_label=f"{week_start:%b %d} – {week_end:%b %d, %Y}",
@@ -943,6 +1125,13 @@ def _week_parts(db, proposal):
     return parts
 
 
+def _profile_facts(profile):
+    if profile is None:
+        return {}
+    facts = {f: getattr(profile, f) for f in (*coach_profile.FIELDS, "usual_run_meters")}
+    return {k: round(v, 2) if isinstance(v, float) else v for k, v in facts.items() if v is not None}
+
+
 def _proposal_context(db, week, today, units):
     check = _week_check(db, week.week_start, today)
     profile = db.query(TrainingProfile).first()
@@ -950,7 +1139,8 @@ def _proposal_context(db, week, today, units):
         "week_start": week.week_start,
         "today": today,
         "units": units,
-        "profile": {f: getattr(profile, f) for f in coach_profile.FIELDS if getattr(profile, f) is not None} if profile else {},
+        "profile": _profile_facts(profile),
+        "goal": _goal_facts(_current_goal(db), today),
         "week_check": [f"{c['text']} ({', '.join(c['sessions'])}; {c['rule']})" for c in check["conflicts"]],
         "distance": _distance_inputs(db, week.week_start, today),
     }
@@ -1029,6 +1219,14 @@ def ask_coach(week):
     if chosen is None:
         return redirect(_board_url(week_start), code=303)
 
+    # AC-17: when the coach is waiting on a question, this message is the answer
+    # and continues that request, in the week it was asked from.
+    waiting_on = _open_question(db)
+    resume = None
+    if waiting_on is not None:
+        resume, waiting_on.resume = waiting_on.resume, None
+        week_start = waiting_on.week.week_start
+
     coach_week = db.query(CoachWeek).filter_by(week_start=week_start).first()
     if coach_week is None:
         coach_week = CoachWeek(week_start=week_start)
@@ -1064,9 +1262,15 @@ def ask_coach(week):
             on_event(event)
 
         try:
-            readers = {"load_week": _week_loader(db, today), "rules": research, "history": _history_loader(db)}
+            readers = {
+                "load_week": _week_loader(db, today),
+                "rules": research,
+                "history": _history_loader(db),
+                "goals": {"goal": context["goal"], "profile": context["profile"]},
+            }
             result = agent.propose(
-                complete, state, catalog, check["sessions"], message, context, history, readers, on_event=record if on_event else None
+                complete, state, catalog, check["sessions"], message, context, history, readers,
+                on_event=record if on_event else None, resume=resume,
             )
         except ProviderError as err:
             result = {"status": "failed", "reply": str(err), "calls": [], "after": None, "changes": []}
@@ -1100,6 +1304,13 @@ def _event_stream(run, done_url):
     return Response(stream_with_context(frames()), mimetype="text/event-stream", headers={"Cache-Control": "no-cache"})
 
 
+def _open_question(db):
+    """The proposal whose question the coach is still waiting on, if any."""
+    conversation = _active_conversation(db)
+    latest = conversation.proposals[-1] if conversation and conversation.proposals else None
+    return latest if latest is not None and latest.resume else None
+
+
 def _save_proposal(db, coach_week, conversation, message, result, steps):
     """Stores one coach request and what came of it, in the conversation it belongs to."""
     before = after = other_weeks = None
@@ -1115,7 +1326,10 @@ def _save_proposal(db, coach_week, conversation, message, result, steps):
             conversation=conversation,
             request=message,
             reply=result["reply"],
-            status=result["status"],
+            # A question is the coach speaking, shown with its options while `resume` is set.
+            status="answer" if result["status"] == "asking" else result["status"],
+            question={"question": result["question"], "options": result["options"]} if result["status"] == "asking" else None,
+            resume=result.get("resume"),
             calls=result["calls"],
             changes=result["changes"],
             before=before,

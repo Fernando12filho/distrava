@@ -82,6 +82,7 @@ def test_restart_on_populated_database_leaves_existing_tables_untouched():
 
 
 COACH_TABLES = {
+    "coach_goals",
     "coach_exercises",
     "coach_weeks",
     "coach_sessions",

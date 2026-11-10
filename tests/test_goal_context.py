@@ -67,7 +67,7 @@ def test_the_payload_keeps_numbers_to_two_decimals():
 
 
 def test_the_coach_is_told_to_respect_what_you_avoid_without_giving_injury_advice():
-    prompt = agent.system_prompt(CAT).lower()
+    prompt = json.dumps(agent.system_prompt(CAT)).lower()
 
     assert "avoid" in prompt
     assert "not covered" in prompt
@@ -153,6 +153,8 @@ def test_ac22_past_workouts_are_not_sent_unless_the_coach_asks(client, db_sessio
 
 def test_ac15_get_goals_through_a_request_answers_and_writes_nothing(client, db_session, fake):
     _set_goal(client, db_session)
+    # Asking creates the week's row, so the week has to exist before comparing.
+    client.post("/coach/sessions", data={"template": "running_day", "day_index": "3", "week_start": WEEK})
     before = _board_rows(db_session)
     fake.replies += [{"tool_calls": [{"name": "get_goals", "input": {}}]}, {"text": "Your goal is a half marathon."}]
 

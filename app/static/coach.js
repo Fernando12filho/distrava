@@ -84,7 +84,9 @@ function swapCoachLayout(html, url, { scrollThread = false } = {}) {
   current.replaceWith(fresh);
   fresh.querySelector(".coach-board").scrollTop = boardScroll;
   const panelBody = fresh.querySelector(".coach-panel-body");
-  if (scrollThread && panelBody) panelBody.scrollTop = panelBody.scrollHeight;
+  // The next setup question sits at the end of the panel, like a new message.
+  const atEnd = scrollThread || (panelBody && panelBody.querySelector(".goal-setup"));
+  if (atEnd && panelBody) panelBody.scrollTop = panelBody.scrollHeight;
   history.replaceState(null, "", url);
   initCoachBoard();
   restoreDraft();
@@ -181,7 +183,13 @@ function showPendingMessage(form) {
 // A chat reads from its latest message, so a reload opens there, not at the top.
 function scrollThreadToEnd() {
   const panelBody = document.querySelector(".coach-panel-body");
-  if (panelBody && panelBody.querySelector(".coach-thread")) panelBody.scrollTop = panelBody.scrollHeight;
+  if (!panelBody || !panelBody.querySelector(".coach-thread, .goal-setup")) return;
+  panelBody.scrollTop = panelBody.scrollHeight;
+  // Text reflows when the font arrives, which would leave the end a few pixels short.
+  if (document.fonts && !scrollThreadToEnd.waited) {
+    scrollThreadToEnd.waited = true;
+    document.fonts.ready.then(scrollThreadToEnd);
+  }
 }
 
 // A half-written message survives dragging a session, changing week or opening

@@ -67,6 +67,10 @@
           <div><div class="field-label">Years lifting</div><div class="field-help">0 if under a year · newer lifters tend to misjudge reps in reserve (RULE-LOAD-03)</div></div>
           <input class="fld" type="number" min="0" max="80" step="1" name="years_lifting" value="{{ profile.years_lifting if profile and profile.years_lifting is not none else '' }}" />
         </div>
+        <div class="field-row">
+          <div><div class="field-label">Anything to avoid</div><div class="field-help">what hurts or should be left out · the coach plans around it, it can't give injury advice</div></div>
+          <textarea class="fld text" maxlength="300" rows="2" name="avoid">{{ profile.avoid if profile and profile.avoid else '' }}</textarea>
+        </div>
       </div>
     </section>
 

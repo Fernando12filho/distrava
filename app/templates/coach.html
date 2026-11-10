@@ -35,6 +35,65 @@
 
     <div class="move-error" id="move-error" hidden>Couldn't save that change. The board is unchanged.</div>
 
+    {# DS-13: what you're training for sits above the week; setting it up happens in the Coach panel. #}
+    <section class="goal-strip{% if goal.state == 'none' %} invite{% endif %}" data-goal-state="{{ goal.state }}">
+      {% if goal.state == 'none' %}
+      <div class="goal-main">
+        <span class="eyebrow">Training for</span>
+        <h2 class="goal-title">You haven't set a goal yet</h2>
+        <p class="goal-sub">The coach plans every week toward one goal. One question is required, the rest you can skip.</p>
+      </div>
+      <div class="goal-actions">
+        {% if not goal.has_workouts %}<a class="btn btn-secondary" href="{{ url_for('main.import_page') }}" title="Optional: plans start from what you've actually been doing">Import workouts</a>{% endif %}
+        <a class="btn btn-primary" href="#goal-setup">Set your goal</a>
+      </div>
+      {% else %}
+      <div class="goal-main">
+        <span class="eyebrow">Training for</span>
+        <div class="goal-title">{{ goal.summary }}</div>
+        {% if goal.bigger %}<div class="goal-sub">Part of: {{ goal.bigger }}</div>{% endif %}
+      </div>
+      {% if goal.state == 'ended' %}
+      <div class="goal-block">
+        <span class="eyebrow">{{ goal.block.weeks }} weeks · finished {{ goal.ends_on.strftime('%b %d') }}</span>
+        <div class="goal-sub">What's next?</div>
+      </div>
+      {% elif goal.block %}
+      <div class="goal-block">
+        <span class="eyebrow">Week {{ goal.block.week }} of {{ goal.block.weeks }}</span>
+        <div class="goal-sub">Until {{ goal.ends_on.strftime('%b %d') }}</div>
+        <div class="goal-bar"><i style="width:{{ '%.0f'|format(100 * goal.block.week / goal.block.weeks) }}%"></i></div>
+      </div>
+      {% endif %}
+      <div class="goal-actions">
+        {% if goal.state == 'ended' %}
+        <form method="post" action="{{ url_for('coach.next_goal') }}" data-saving-form>
+          <input type="hidden" name="week" value="{{ week_start.isoformat() }}" />
+          <button type="submit" class="btn btn-primary">Set the next goal</button>
+        </form>
+        {% elif plan_week and provider_connected %}
+        <form method="post" action="{{ url_for('coach.ask_coach', week=week_start.isoformat()) }}" data-plan-week data-saving-form data-busy-label="Planning…">
+          <input type="hidden" name="message" value="{{ plan_week }} toward my goal." />
+          <button type="submit" class="btn btn-primary">{{ plan_week }}</button>
+        </form>
+        {% elif plan_week %}
+        <a class="btn btn-secondary" data-plan-week href="{{ url_for('main.settings_page') }}" title="Planning uses the AI coach, which needs your own API key">Connect the coach to plan</a>
+        {% endif %}
+        <details class="goal-edit">
+          <summary class="btn btn-secondary">Edit</summary>
+          <form method="post" action="{{ url_for('coach.edit_goal') }}" class="goal-edit-form" data-saving-form>
+            <input type="hidden" name="week" value="{{ week_start.isoformat() }}" />
+            <label>Training for<input class="fld text" type="text" name="summary" maxlength="300" required value="{{ goal.summary }}" /></label>
+            <label>Part of something bigger<input class="fld text" type="text" name="bigger" maxlength="300" value="{{ goal.bigger or '' }}" /></label>
+            <label>Until<input class="fld" type="date" name="ends_on" min="{{ goal.min_date }}" value="{{ goal.ends_on.isoformat() if goal.ends_on and goal.state != 'ended' else '' }}" /></label>
+            <button type="submit" class="btn btn-primary">Save</button>
+          </form>
+        </details>
+        {% if goal.skipped and not goal.question %}<a class="quiet-btn" href="{{ url_for('main.settings_page') }}#training-profile">Add {{ goal.skipped }} detail{{ 's' if goal.skipped != 1 }}</a>{% endif %}
+      </div>
+      {% endif %}
+    </section>
+
     {# #43, option B (DS-06): what describes the week sits on the board; the panel is only chat. #}
     <div class="week-strip">
       <div class="today-card">
@@ -410,10 +469,78 @@
           </ul></details>
           {%- endif -%}
           {{ m.reply }}</div>{% endif %}
+        {% if m.options %}
+        <div class="goal-options ask-options">
+          {% for option in m.options %}
+          <form method="post" action="{{ m.ask_url }}" data-live-form data-busy-label="Thinking…"><input type="hidden" name="message" value="{{ option }}" /><button type="submit" class="goal-option">{{ option }}</button></form>
+          {% endfor %}
+          <span class="goal-why">or type your own answer below</span>
+        </div>
+        {% endif %}
         {% if m.note %}<div class="msg-note-row"><span class="msg-note">{{ m.note }}</span>
           {%- if m.undo_id %}<form method="post" action="{{ url_for('coach.undo_proposal', proposal_id=m.undo_id) }}" data-live-form data-busy-label="…"><button type="submit" class="quiet-btn">Undo</button></form>{% endif -%}
         </div>{% endif %}
         {% endfor %}
+      </div>
+      {% endif %}
+      {# DS-13: goal setup is the app asking, not the AI: free, instant, and it works with no key.
+         Below the thread, where a chat's next message goes, so it's in view. #}
+      {% if goal.question %}
+      {% set q = goal.question %}
+      <div class="goal-setup" id="goal-setup" data-setup-question="{{ q.id }}">
+        <span class="who">SETUP{% if not q.required %} · optional{% endif %}</span>
+        <p class="goal-q">{{ q.text }}</p>
+        {% if q.why %}<p class="goal-why">{{ q.why }}</p>{% endif %}
+        {% macro hidden(question) %}<input type="hidden" name="question" value="{{ question }}" /><input type="hidden" name="week" value="{{ week_start.isoformat() }}" />{% endmacro %}
+        {% if q.kind == 'choice' %}
+        <div class="goal-options">
+          {% if q.id == 'want' and q.prefill %}
+          <form method="post" action="{{ url_for('coach.answer_goal_question') }}" data-live-form data-busy-label="…">{{ hidden(q.id) }}<input type="hidden" name="value" value="own" /><input type="hidden" name="text" value="{{ q.prefill }}" /><button type="submit" class="goal-option keep">Keep: “{{ q.prefill }}”</button></form>
+          {% endif %}
+          {% for value, label in q.options %}
+          <form method="post" action="{{ url_for('coach.answer_goal_question') }}" data-live-form data-busy-label="…">{{ hidden(q.id) }}<input type="hidden" name="value" value="{{ value }}" /><button type="submit" class="goal-option">{{ label }}</button></form>
+          {% endfor %}
+        </div>
+        {% if q.id == 'want' %}
+        <form method="post" action="{{ url_for('coach.answer_goal_question') }}" class="goal-typed" data-live-form data-busy-label="…">{{ hidden(q.id) }}<input type="hidden" name="value" value="own" />
+          <input class="fld text" type="text" name="text" maxlength="300" required placeholder="Or in your own words" aria-label="Your goal in your own words" /><button type="submit" class="quiet-btn">Save</button>
+        </form>
+        {% endif %}
+        {% else %}
+        <form method="post" action="{{ url_for('coach.answer_goal_question') }}" class="goal-typed" data-live-form data-busy-label="…">{{ hidden(q.id) }}
+          {% if q.kind == 'date' %}<input class="fld" type="date" name="value" min="{{ goal.min_date }}" required aria-label="Date" />
+          {% elif q.kind == 'text' %}<input class="fld text" type="text" name="value" maxlength="300" required aria-label="{{ q.text }}" />
+          {% elif q.kind == 'distance' %}<input class="fld" type="text" inputmode="decimal" name="value" required aria-label="Distance" /><span class="volume-unit">{{ goal.distance_unit }}</span>
+          {% elif q.kind == 'days' %}<label>Runs<input class="fld" type="number" name="runs" min="0" max="14" required value="{{ q.prefill.runs if q.prefill else '' }}" /></label><label>Gym days<input class="fld" type="number" name="gym" min="0" max="7" required value="{{ q.prefill.gym if q.prefill else '' }}" /></label>
+          {% elif q.kind == 'experience' %}<label>Running<input class="fld" type="number" name="years_running" min="0" max="80" /></label><label>Lifting<input class="fld" type="number" name="years_lifting" min="0" max="80" /></label>
+          {% endif %}
+          <button type="submit" class="quiet-btn">Save</button>
+        </form>
+        {% endif %}
+        <div class="goal-setup-foot">
+          {% if not q.required %}
+          <form method="post" action="{{ url_for('coach.answer_goal_question') }}" data-live-form data-busy-label="…">{{ hidden(q.id) }}<input type="hidden" name="skip" value="1" /><button type="submit" class="quiet-btn">Skip, add later</button></form>
+          <form method="post" action="{{ url_for('coach.close_goal_setup') }}" data-live-form data-busy-label="…"><input type="hidden" name="week" value="{{ week_start.isoformat() }}" /><button type="submit" class="quiet-btn">Finish later</button></form>
+          {% endif %}
+        </div>
+      </div>
+      {% elif goal.review %}
+      <div class="goal-setup" id="goal-setup">
+        <span class="who">SETUP</span>
+        <p class="goal-q">Here's what the coach will work from</p>
+        <dl class="goal-review">
+          <dt>Training for</dt><dd>{{ goal.summary }}{% if goal.bigger %}<br /><span class="goal-why">Part of: {{ goal.bigger }}</span>{% endif %}</dd>
+          <dt>How long</dt><dd>{% if goal.block %}{{ goal.block.weeks }} weeks, until {{ goal.ends_on.strftime('%b %d') }}{% else %}No end date{% endif %}</dd>
+          <dt>Your week</dt><dd>{% if goal.profile and (goal.profile.runs_per_week is not none or goal.profile.gym_days_per_week is not none) %}{{ goal.profile.runs_per_week or 0 }} runs · {{ goal.profile.gym_days_per_week or 0 }} gym days{% else %}Not set yet{% endif %}{% if goal.usual_run %} · usually {{ goal.usual_run }}{% endif %}</dd>
+          {% if goal.profile and goal.profile.avoid %}<dt>To avoid</dt><dd>{{ goal.profile.avoid }}</dd>{% endif %}
+        </dl>
+        <ul class="goal-notes">
+          <li>The coach only proposes. You accept or discard every change.</li>
+          <li>Away or short on time? Tell the coach when you ask.</li>
+          <li>Change your goal any time with Edit above the week.</li>
+          {% if goal.skipped %}<li>Skipped answers can be added in Settings; the coach asks if it needs one.</li>{% endif %}
+        </ul>
+        <form method="post" action="{{ url_for('coach.close_goal_setup') }}" data-live-form data-busy-label="…"><input type="hidden" name="week" value="{{ week_start.isoformat() }}" /><button type="submit" class="btn btn-primary">Done</button></form>
       </div>
       {% endif %}
     </div>
