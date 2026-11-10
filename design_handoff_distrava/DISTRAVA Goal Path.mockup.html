@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Distrava Goal Path</title>
+<!-- Clickable mockup, not app code: how a goal gets set and turned into a week. -->
+<style>
+  :root {
+    --bg:#0B0B0F; --surface:#16161C; --surface-2:#1E1E26; --input:#101015; --border:#22222A; --strong:#33333D;
+    --accent:#C4F82A; --text:#ECECEF; --text-2:#9C9CA6; --muted:#5E5E68; --run:#7FB2E8; --gym:#C9A46B;
+    --mono:ui-monospace,'JetBrains Mono',Menlo,monospace; --sans:Inter,system-ui,-apple-system,sans-serif;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 var(--sans); }
+  button { font:inherit; cursor:pointer; }
+  .top { display:flex; align-items:center; gap:14px; padding:12px 24px; border-bottom:1px solid var(--border); font-size:13px; color:var(--text-2); }
+  .top b { color:var(--text); }
+  .switch { display:flex; gap:4px; } .switch button { background:none; border:1px solid var(--strong); color:var(--text-2); border-radius:8px; padding:5px 12px; } .switch button.on { background:var(--accent); border-color:var(--accent); color:#0B0B0F; font-weight:600; }
+  #restart { margin-left:auto; background:none; border:1px solid var(--strong); color:var(--text-2); border-radius:8px; padding:5px 12px; }
+  .app { display:grid; grid-template-columns:minmax(0,1fr) 380px; height:calc(100vh - 50px); }
+  .main { padding:24px; overflow:auto; }
+  h1 { font-size:24px; margin:0 0 18px; letter-spacing:-0.01em; }
+  .label { font:10px var(--mono); letter-spacing:0.14em; color:var(--muted); text-transform:uppercase; }
+  .strip { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:18px 20px; margin-bottom:18px; display:flex; gap:24px; align-items:center; min-height:96px; }
+  .strip.invite { border-color:rgba(196,248,42,.35); }
+  .strip .grow { flex:1; min-width:0; }
+  .strip h2 { font-size:17px; margin:2px 0 3px; }
+  .strip p { margin:0; color:var(--text-2); font-size:13px; }
+  .goal-col { flex:1; min-width:0; }
+  .goal-col .value { font-size:14px; font-weight:600; margin-top:3px; }
+  .goal-col .sub { font-size:12px; color:var(--text-2); margin-top:2px; }
+  .bar { height:4px; background:var(--surface-2); border-radius:4px; margin-top:8px; overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--accent); }
+  .actions { display:flex; gap:8px; flex:none; align-items:center; }
+  .btn { border-radius:9px; padding:8px 14px; border:1px solid var(--strong); background:none; color:var(--text); font-size:13px; }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#0B0B0F; font-weight:600; }
+  .quiet { background:none; border:none; color:var(--text-2); font-size:12px; }
+  .preview { display:flex; align-items:center; gap:14px; padding:12px 18px; margin-bottom:16px; border-radius:12px; background:rgba(196,248,42,.05); border:1px solid rgba(196,248,42,.25); }
+  .preview .grow { flex:1; font-size:13px; }
+  .preview b { font:10px var(--mono); letter-spacing:.14em; color:var(--accent); margin-right:8px; }
+  .week { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:10px; }
+  .day { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:10px 8px; min-height:230px; }
+  .day.today { border-color:rgba(196,248,42,.45); }
+  .day .head { display:flex; justify-content:space-between; font:11px var(--mono); color:var(--muted); margin-bottom:10px; }
+  .day .head span:last-child { font-size:18px; color:var(--text); }
+  .card { border:1px solid var(--border); border-radius:9px; padding:8px; margin-bottom:8px; background:var(--bg); font-size:13px; font-weight:600; }
+  .card small { display:block; font:10px var(--mono); color:var(--muted); font-weight:400; margin-bottom:3px; letter-spacing:.08em; }
+  .card em { display:block; font:10px var(--mono); color:var(--text-2); font-style:normal; font-weight:400; margin-top:4px; }
+  .card.gym small { color:var(--gym); } .card.run small { color:var(--run); }
+  .card.done { opacity:.55; }
+  .card.ghost { border:1px dashed rgba(196,248,42,.6); background:rgba(196,248,42,.03); }
+  .panel { border-left:1px solid var(--border); display:flex; flex-direction:column; min-height:0; }
+  .panel-head { padding:14px 18px; border-bottom:1px solid var(--border); font-weight:600; }
+  .thread { flex:1; overflow:auto; padding:16px 18px; display:flex; flex-direction:column; gap:12px; }
+  .empty { color:var(--muted); font-size:13px; margin:auto; text-align:center; max-width:240px; }
+  .msg .who { display:block; font:10px var(--mono); letter-spacing:.14em; color:var(--muted); margin-bottom:4px; }
+  .msg.you { align-self:flex-end; background:var(--surface-2); border-radius:12px; padding:8px 12px; max-width:85%; }
+  .why { display:block; font-size:12px; color:var(--text-2); margin-top:6px; }
+  .todo { margin:8px 0 0; padding-left:18px; font-size:12px; color:var(--text-2); border-left:2px solid var(--accent); list-style-position:inside; }
+  .opts { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
+  .opts button { background:none; border:1px solid var(--strong); color:var(--text); border-radius:16px; padding:6px 12px; font-size:13px; }
+  .opts button:hover { border-color:var(--accent); }
+  .summary { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px; margin-top:6px; font-size:13px; }
+  .summary div { margin-bottom:8px; } .summary div:last-child { margin-bottom:0; }
+  .note { font-size:12px; color:var(--text-2); border-left:2px solid var(--strong); padding-left:8px; margin-top:8px; }
+  .composer { margin:12px 18px 16px; border:1px solid var(--strong); border-radius:12px; padding:11px 14px; color:var(--muted); font-size:13px; }
+  @media (max-width:900px) { .app { grid-template-columns:1fr; height:auto; } .week { grid-template-columns:repeat(2,1fr); } .strip { flex-wrap:wrap; } }
+</style>
+</head>
+<body>
+<div class="top"><b>Goal path mockup</b><span class="switch"><button data-path="new">New user</button><button data-path="has">Already has data</button></span><span>Click through it. Sample numbers.</span><button id="restart">Start over</button></div>
+<div class="app">
+  <div class="main">
+    <h1>Training week</h1>
+    <div id="strip"></div>
+    <div id="preview"></div>
+    <div class="week" id="week"></div>
+  </div>
+  <aside class="panel">
+    <div class="panel-head">Coach</div>
+    <div class="thread" id="thread"></div>
+    <div class="composer">Ask your coach…</div>
+  </aside>
+</div>
+<script>
+const OLD_GOAL = "Half marathon every month, building to a marathon or 30 km every month";
+const DAYS = [["MON",9],["TUE",10],["WED",11],["THU",12],["FRI",13],["SAT",14],["SUN",15]];
+const EXISTING = {
+  0:[{k:"gym",t:"Chest & Triceps",m:"Done",done:1}],
+  1:[{k:"gym",t:"Back & Biceps",m:"Done",done:1}],
+  3:[{k:"gym",t:"Shoulders & Abs",m:"Planned"}],
+  4:[{k:"gym",t:"Legs & Glutes",m:"Planned"}],
+};
+let path = "new";
+const state = {};
+const APP = "SETUP";
+const why = s => `<span class="why">${s}</span>`;
+const SKIP = (next, what) => ["Skip, add later", next, () => state.skipped.push(what)];
+
+function draftCards() {
+  if (path === "has") return { 2:[{k:"run",t:"Easy run",m:"5 km"}], 6:[{k:"run",t:"Long run",m:"8 km"}] };
+  const out = {};
+  [2,6,4].slice(0,state.runs||0).forEach(d => (out[d] = out[d]||[]).push({k:"run",t:"Easy run",m:`${state.km} km`}));
+  [3,5,2,4].slice(0,state.gym||0).forEach(d => (out[d] = out[d]||[]).push({k:"gym",t:"Full body",m:"From the catalog"}));
+  return out;
+}
+function card(c,cls="") {
+  return `<div class="card ${c.k} ${c.done?"done":""} ${cls}"><small>${c.k.toUpperCase()}</small>${c.t}<em>${cls==="ghost"?"PROPOSED · ":""}${c.m}</em></div>`;
+}
+function drawWeek() {
+  const base = path === "has" ? EXISTING : {};
+  const draft = state.draft ? draftCards() : {};
+  document.getElementById("week").innerHTML = DAYS.map(([d,n],i) => {
+    const cards = (base[i]||[]).map(c => card(c)).join("") + (draft[i]||[]).map(c => card(c, state.draft==="ghost"?"ghost":"")).join("");
+    return `<section class="day${i===1?" today":""}"><div class="head"><span>${d}</span><span>${n}</span></div>${cards}</section>`;
+  }).join("");
+}
+function drawStrip() {
+  const el = document.getElementById("strip");
+  if (state.strip === "none") {
+    const body = path === "has"
+      ? "You've written a goal before. Confirm it and the coach can plan toward it. Your board stays as it is."
+      : "The coach plans every week toward one goal. One question is required, the rest you can skip.";
+    const importBtn = path === "new" ? `<button class="btn" title="Optional: plans start from what you've actually been doing">Import workouts</button>` : "";
+    el.innerHTML = `<div class="strip invite"><div class="grow"><span class="label">Training for</span><h2>You haven't set a goal yet</h2><p>${body}</p></div><div class="actions">${importBtn}<button class="btn primary" onclick="go('${path==="has"?"confirmGoal":"want"}')">Set your goal</button></div></div>`;
+  } else if (state.strip === "setup") {
+    el.innerHTML = `<div class="strip"><div class="grow"><span class="label">Setting your goal · question ${state.q}</span><p style="margin-top:4px">${state.q>1?"You can stop here. Whatever you answered is kept.":"This is the only question you have to answer."}</p></div><div class="actions"><button class="quiet" onclick="reset()">Finish later</button></div></div>`;
+  } else {
+    const label = path === "has" ? "Plan the rest of this week" : "Plan this week";
+    const plan = state.draft ? "" : `<button class="btn primary" onclick="go('plan')">${label}</button>`;
+    const block = state.weeks
+      ? `<div class="goal-col"><span class="label">Week 1 of ${state.weeks}</span><div class="sub">${state.until ? "Until "+state.until : ""}</div><div class="bar"><i style="width:${100/state.weeks}%"></i></div></div>`
+      : `<div class="goal-col"><span class="label">No end date</span></div>`;
+    const more = state.skipped.length ? `<button class="quiet" title="Opens these fields in Settings">Add ${state.skipped.length} detail${state.skipped.length>1?"s":""}</button>` : "";
+    el.innerHTML = `<div class="strip"><div class="goal-col" style="flex:2"><span class="label">Training for</span><div class="value">${state.goal}</div>${state.bigger?`<div class="sub">Part of: ${state.bigger}</div>`:""}</div>${block}<div class="actions">${plan}<button class="btn">Edit</button><button class="quiet">+ Note</button>${more}</div></div>`;
+  }
+  const n = state.draft === "ghost" ? Object.values(draftCards()).flat().length : 0;
+  document.getElementById("preview").innerHTML = n
+    ? `<div class="preview"><div class="grow"><b>PREVIEW</b>${n} session${n>1?"s":""} added</div><button class="btn" onclick="go('discarded')">Discard</button><button class="btn primary" onclick="go('accepted')">Accept</button></div>` : "";
+}
+function clearOpts() { document.querySelectorAll("#thread .opts").forEach(o => o.remove()); }
+function say(who, html, opts) {
+  const t = document.getElementById("thread");
+  t.querySelector(".empty")?.remove();
+  clearOpts();
+  const m = document.createElement("div");
+  m.className = "msg";
+  m.innerHTML = `<span class="who">${who}</span>${html}`;
+  t.append(m);
+  if (opts) {
+    const row = document.createElement("div");
+    row.className = "opts";
+    opts.forEach(([label,next,fn]) => {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.onclick = () => { you(label); if (fn) fn(); go(next); };
+      row.append(b);
+    });
+    t.append(row);
+  }
+  t.scrollTop = t.scrollHeight;
+}
+function you(text) {
+  clearOpts();
+  const m = document.createElement("div");
+  m.className = "msg you";
+  m.textContent = text;
+  document.getElementById("thread").append(m);
+}
+const ask = (html, opts) => { state.strip = "setup"; state.q = (state.q||0) + 1; say(APP, html, opts); };
+const pick = (goal, type) => () => Object.assign(state,{goal,type});
+const focusOrDays = () => "focus";
+
+function dayOptions() {
+  const set = (runs,gym) => () => Object.assign(state,{runs,gym});
+  if (state.type === "strong") return [["2 gym days","afterDays",set(0,2)],["3 gym days","afterDays",set(0,3)],["4 gym days","afterDays",set(0,4)]];
+  if (state.type === "run") return [["2 runs","afterDays",set(2,0)],["3 runs","afterDays",set(3,0)],["3 runs · 2 gym days","afterDays",set(3,2)]];
+  return [["2 runs · 2 gym days","afterDays",set(2,2)],["3 runs · 2 gym days","afterDays",set(3,2)],["2 runs · 4 gym days","afterDays",set(2,4)]];
+}
+const STEPS = {
+  want() {
+    ask(`<b>What do you want from your training?</b>${why("The coach plans every week toward this. You can change it any time.")}`, [
+      ["Run a race","distance",()=>state.type="run"],
+      ["Run further or more often","focus",pick("Run further or more often","run")],
+      ["Get stronger","strength",()=>state.type="strong"],
+      ["Both running and gym","focus",pick("Running and gym together","both")],
+      ["Stay fit","focus",pick("Stay fit","both")],
+      ["Type my own","focus",pick("In your own words","both")],
+    ]);
+  },
+  distance() {
+    const race = n => pick(`Run a ${n}`,"run");
+    ask(`<b>Which distance?</b>`, [["5K","raceDate",race("5K")],["10K","raceDate",race("10K")],["Half marathon","raceDate",race("half marathon")],["Marathon","raceDate",race("marathon")],["Other","raceDate",race("race")]]);
+  },
+  raceDate() {
+    ask(`<b>Do you have a date?</b>${why("With a date, the weeks count down to it.")}`, [
+      ["Pick a date (Feb 2)","bigger",()=>Object.assign(state,{weeks:12,until:"Feb 2"})],
+      ["No date yet","focus"],
+    ]);
+  },
+  strength() {
+    const aim = g => pick(g,"strong");
+    ask(`<b>What matters most?</b>`, [["More muscle","focus",aim("Build more muscle")],["More strength","focus",aim("Get stronger")],["General fitness","focus",aim("Strength for general fitness")]]);
+  },
+  focus() {
+    const weeks = (n,u) => () => Object.assign(state,{weeks:n,until:u});
+    ask(`<b>How long do you want to focus on this?</b>${why("Your call. The app doesn't prescribe a length.")}`, [
+      ["8 weeks","bigger",weeks(8,"Jan 5")],["12 weeks","bigger",weeks(12,"Feb 2")],["16 weeks","bigger",weeks(16,"Mar 2")],["No end date","bigger"],SKIP("bigger","how long to focus"),
+    ]);
+  },
+  bigger() {
+    if (path === "has") return go("days");
+    ask(`<b>Is this part of something bigger?</b>${why("Like a first race on the way to a marathon. It helps the coach see where this leads.")}`, [
+      ["Yes, I'll type it","days",()=>state.bigger="Your bigger goal"],["No","days"],SKIP("days","a bigger goal"),
+    ]);
+  },
+  confirmGoal() {
+    ask(`<b>Is this still what you're training for?</b><br>“${OLD_GOAL}”${why("You wrote this in Settings. The coach plans every week toward it.")}`, [
+      ["Yes, keep it","focus",()=>Object.assign(state,{goal:OLD_GOAL,type:"both"})],
+      ["Start fresh","want"],
+    ]);
+  },
+  days() {
+    if (path === "has") {
+      ask(`<b>How many days can you train?</b><br>Your last 4 weeks averaged 2 runs and 4 gym days.${why("The coach won't plan more days than this.")}`, [
+        ["Keep that","review",()=>Object.assign(state,{runs:2,gym:4,km:5})],["Change it","review",()=>Object.assign(state,{runs:2,gym:4,km:5})],
+      ]);
+      return;
+    }
+    ask(`<b>How many days can you train?</b>${why("The coach won't plan more days than this.")}`, [...dayOptions(), SKIP("afterDays","training days")]);
+  },
+  afterDays() { go(state.type === "strong" ? "experience" : "distanceNow"); },
+  distanceNow() {
+    const km = n => () => state.km = n;
+    ask(`<b>How far do you usually run?</b>${why("The coach only plans distances you've told it or actually run, so it needs a starting point.")}`, [
+      ["3 km","experience",km(3)],["5 km","experience",km(5)],["8 km","experience",km(8)],["10 km or more","experience",km(10)],SKIP("experience","usual distance"),
+    ]);
+  },
+  experience() {
+    ask(`<b>How long have you been training?</b>${why("Some research rules are different for beginners and for experienced people.")}`, [
+      ["Under a year","review"],["1–3 years","review"],["More than 3 years","review"],SKIP("review","experience"),
+    ]);
+  },
+  review() {
+    const week = state.runs || state.gym ? [state.runs?`${state.runs} runs`:"", state.gym?`${state.gym} gym days`:""].filter(Boolean).join(" · ") : "Not set yet";
+    const missing = state.skipped.length ? `<div class="note">Not set yet: ${state.skipped.join(", ")}. The coach will ask if it needs one, or add them in Settings.</div>` : "";
+    const limit = path === "has" ? `<div class="note">The research doesn't cover monthly races yet. Where it has no answer, the coach will say so instead of guessing.</div>` : "";
+    say(APP, `Here's what the coach will work from:<div class="summary"><div><span class="label">Training for</span><br>${state.goal}${state.bigger?`<br><span style="color:var(--text-2)">Part of: ${state.bigger}</span>`:""}</div><div><span class="label">How long</span><br>${state.weeks?`${state.weeks} weeks, until ${state.until}`:"No end date"}</div><div><span class="label">Your week</span><br>${week}</div></div>${missing}${limit}`,
+      [["Save","saved"],["Change something",path==="has"?"confirmGoal":"want",()=>Object.assign(state,{q:0,skipped:[],bigger:null,weeks:null,until:null,runs:0,gym:0,km:null})]]);
+  },
+  saved() {
+    state.strip = "set";
+    say(APP, `Saved, and it's now above your board. Three things to know:<ul style="margin:6px 0 0;padding-left:18px;color:var(--text-2);font-size:13px"><li>The coach only proposes. You accept or discard every change.</li><li>Away or short on time? Tell the coach, or add a note with dates.</li><li>Change your goal any time with Edit.</li></ul>`,
+      [[path==="has"?"Plan the rest of this week":"Plan this week","plan"],["Not now","idle"]]);
+  },
+  idle() {},
+  plan() {
+    if (!state.key) {
+      say(APP, `Planning uses the AI coach, which needs your own API key. Everything you've set up is saved.`, [["Open Settings, add my key","plan",()=>state.key=true],["Not now","idle"]]);
+      return;
+    }
+    say("COACH", `<ol class="todo"><li>Read your goal and recent weeks</li><li>Ask anything that's missing</li><li>Draft and check the spacing</li></ol>`);
+    go("needs");
+  },
+  needs() {
+    if (!state.runs && !state.gym) {
+      say("COACH", `<b>How many days can you train this week?</b>`, [...dayOptions().map(([l,,f])=>[l,"needs",f])]);
+      return;
+    }
+    if (state.runs && !state.km) {
+      say("COACH", `<b>How far do you usually run?</b>`, [["3 km","needs",()=>state.km=3],["5 km","needs",()=>state.km=5],["8 km","needs",()=>state.km=8]]);
+      return;
+    }
+    say("COACH", `<b>Anything different this week?</b>`, [["Normal week","draft"],["I'm travelling","draft"],["Less time than usual","draft"]]);
+  },
+  draft() {
+    state.draft = "ghost";
+    say("COACH", path === "has"
+      ? `You have two gym days left and no runs planned, so I added an easy run on Wednesday and a long run on Sunday. Distances match your recent runs, and nothing clashes with Friday's legs.`
+      : `Here's a first week from what you told me. The sessions are spaced so nothing clashes${state.km?`, and runs use the ${state.km} km you gave me`:""}.`);
+  },
+  accepted() { state.draft = "saved"; say("COACH", `Applied. <button class="quiet" style="padding:0;text-decoration:underline">Undo</button>`); },
+  discarded() { state.draft = null; say("COACH", `Discarded. Your week is as it was.`); },
+};
+function go(step) { STEPS[step](); drawStrip(); drawWeek(); }
+function reset() {
+  Object.keys(state).forEach(k => delete state[k]);
+  Object.assign(state, { strip:"none", q:0, skipped:[], key: path === "has" });
+  document.getElementById("thread").innerHTML = `<div class="empty">Your conversation with the coach shows here.</div>`;
+  document.querySelectorAll("[data-path]").forEach(b => b.classList.toggle("on", b.dataset.path === path));
+  drawStrip(); drawWeek();
+}
+document.getElementById("restart").onclick = reset;
+document.querySelectorAll("[data-path]").forEach(b => b.onclick = () => { path = b.dataset.path; reset(); });
+reset();
+</script>
+</body>
+</html>

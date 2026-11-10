@@ -164,6 +164,8 @@ Each result is written so a test can prove it; the AC id is reused in test names
 | AC-18 | UC-12, 16 | Every rule the coach cites is an id from `research/training-rules.md`; an uncovered question says so |
 | AC-19 | UC-16, 17 | Plans work toward the season goal; a situation note applies only inside its dates |
 | AC-20 | UC-02, 03 | A multi-week draft is accepted or undone as one, byte-for-byte |
+| AC-21 | UC-17 | Goal setup happens on the Coach page with one required question; every other one can be skipped; each answer is saved when given; setup never calls a model |
+| AC-22 | all | Every coach call carries a small block (goal, where its block stands, profile, what to avoid, this week); history is read only through tools |
 
 ## Automated tests
 
@@ -202,6 +204,10 @@ Two suites: a regression net written before any coach code lands, and new tests 
 | `test_read_tools.py` | unit | AC-15: read tools are pure, never write, numbers at most 2 decimals |
 | `test_rule_search.py` | unit | AC-18: results are real rule ids with their sources; nothing found → "not covered" |
 | `test_season_plan.py` | unit + integration | AC-19, AC-20: goal and situation notes shape the draft; multi-week accept and undo |
+| `test_goal_setup.py` | unit | AC-21: which question comes next, what an answer means, the goal in one line, week n of m |
+| `test_goal_routes.py` | integration | AC-21, AC-11: setup on the Coach page, skipping, Settings shares the data, no model call, "Plan this week" |
+| `test_goal_context.py` | unit + integration | AC-19, AC-22, AC-15: the always-sent block, `get_goals`, history not sent unasked |
+| `test_ask_user.py` | contract + integration | AC-17: pause with options, resume with the same draft, caps kept, old databases |
 
 ## Build order (TDD)
 
