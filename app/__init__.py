@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 
 from flask import Flask, g
+from jinja2 import BaseLoader, TemplateNotFound
 from sqlalchemy import create_engine, inspect, select, text
 from sqlalchemy.orm import sessionmaker
 
@@ -154,6 +155,28 @@ def load_env_file(path):
             os.environ[key] = value
 
 
+class PhoneFirstLoader(BaseLoader):
+    """Serves templates/phone/<name> when it exists, else the desktop template.
+
+    Phone screens are designed separately from desktop (DS-14); a screen
+    without a phone design yet still renders, inside the phone's base.html.
+    """
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    def get_source(self, environment, template):
+        if not template.startswith("phone/"):
+            try:
+                return self.inner.get_source(environment, "phone/" + template)
+            except TemplateNotFound:
+                pass
+        return self.inner.get_source(environment, template)
+
+    def list_templates(self):
+        return self.inner.list_templates()
+
+
 def create_app(config=None):
     load_env_file(Path(".env"))
     app = Flask(__name__)
@@ -193,6 +216,12 @@ def create_app(config=None):
 
     app.jinja_env.filters["format_duration"] = analytics.format_duration
     app.jinja_env.filters["format_pace"] = analytics.format_pace
+
+    # The phone app passes LAYOUT="phone"; DISTRAVA_LAYOUT lets the phone pages be
+    # viewed from the desktop. Routes stay the same, only templates differ.
+    app.config.setdefault("LAYOUT", os.environ.get("DISTRAVA_LAYOUT", "desktop"))
+    if app.config["LAYOUT"] == "phone":
+        app.jinja_env.loader = PhoneFirstLoader(app.jinja_env.loader)
 
     from app.routes import bp
 

@@ -579,6 +579,18 @@ def _current_goal(db):
     return db.query(CoachGoal).filter_by(replaced=False).order_by(CoachGoal.id.desc()).first()
 
 
+def goal_strip(db, today):
+    """The goal line shown outside the Coach page (phone Today, DS-16)."""
+    goal = _current_goal(db)
+    if goal is None:
+        return None
+    return {
+        "summary": goal.summary,
+        "ends_on": goal.ends_on,
+        "block": goals.block(goal.starts_on, goal.ends_on, today),
+    }
+
+
 def _goal_facts(goal, today):
     """The goal as the coach is told it (AC-22); None when there isn't one."""
     if goal is None:

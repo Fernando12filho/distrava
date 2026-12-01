@@ -1,0 +1,97 @@
+/* ==========================================================================
+   Phone layouts (M5). Loaded after style.css, only by templates/phone/base.html.
+   Classes are p-* so nothing here can change a desktop page. Tokens come from
+   style.css; the design is DISTRAVA Phone.mockup.html (DS-14 … DS-24).
+   ========================================================================== */
+
+body.phone {
+  margin: 0;
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font: 15px/1.5 var(--font-ui);
+  /* The page itself scrolls, as iOS expects; the tab bar is fixed over it. */
+  min-height: 100dvh;
+  padding: env(safe-area-inset-top) 0 calc(84px + env(safe-area-inset-bottom));
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* DS-15: large titles with a mono eyebrow */
+.p-head { padding: 14px 16px 6px; }
+.p-eyebrow { font: 11px var(--font-mono); letter-spacing: 0.14em; color: var(--text-muted); text-transform: uppercase; }
+.p-title { font-size: 32px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.15; margin: 2px 0 8px; }
+.p-head-fallback .topbar-title { font-size: 32px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.15; }
+.p-head-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
+.p-head-actions:empty { display: none; }
+
+.p-body { padding: 4px 16px 28px; }
+/* Desktop screens shown in the phone shell: let their grids stack. */
+.p-body .container { max-width: none; padding: 0; }
+.p-body .stat-grid, .p-body [style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
+
+/* Cards, labels, sections */
+.p-card { display: block; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; color: inherit; text-decoration: none; }
+.p-card + .p-card { margin-top: 10px; }
+.p-label { font: 10px var(--font-mono); letter-spacing: 0.14em; color: var(--text-muted); text-transform: uppercase; }
+.p-section { display: flex; justify-content: space-between; align-items: baseline; font-size: 17px; font-weight: 600; margin: 22px 2px 10px; }
+.p-section small { font: 11px var(--font-mono); color: var(--text-muted); font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; }
+.p-muted { color: var(--text-secondary); font-size: 14px; margin: 6px 0 14px; }
+.p-link { color: var(--accent); font-size: 14px; font-weight: 500; text-decoration: none; }
+.p-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--dot-other); }
+.p-dot.kind-run { background: var(--dot-run); }
+.p-dot.kind-ride { background: var(--dot-ride); }
+.p-dot.kind-gym { background: var(--dot-gym); }
+.p-dot.kind-mobility { background: var(--dot-ride); }
+.p-dot.kind-rest { background: var(--text-faint); }
+
+/* DS-23: touch targets at least 44 px */
+.p-btn { min-height: 44px; border-radius: 10px; padding: 0 16px; border: 1px solid var(--border-strong-2); background: none; color: var(--text-primary); font: 500 15px var(--font-ui); display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.p-btn-primary { background: var(--accent); border-color: var(--accent); color: #0b0b0f; font-weight: 600; }
+.p-btn-block { width: 100%; margin-top: 10px; }
+
+/* Rows (lists of workouts, menu entries) */
+.p-rows { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.p-row { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 14px; border-top: 1px solid var(--divider); color: inherit; text-decoration: none; }
+.p-row:first-child { border-top: none; }
+.p-row-main { flex: 1; min-width: 0; }
+.p-row-title { font-weight: 600; font-size: 15px; }
+.p-row-sub { font: 12px var(--font-mono); color: var(--text-muted); margin-top: 2px; }
+.p-row-num { font: 500 14px var(--font-mono); text-align: right; white-space: nowrap; }
+.p-chev { color: var(--text-faint); font-size: 18px; }
+.p-tag { font: 10px var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-secondary); border: 1px solid var(--border-strong-2); border-radius: 20px; padding: 2px 8px; white-space: nowrap; }
+.p-tag.st-done { color: var(--accent); border-color: rgba(196, 248, 42, 0.4); }
+
+/* DS-16: Today */
+.p-today { border-color: rgba(196, 248, 42, 0.35); }
+.p-today-session { display: flex; align-items: center; gap: 10px; min-height: 52px; margin-top: 8px; color: inherit; text-decoration: none; }
+.p-today-focus { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+.p-goal-text { font-weight: 600; margin-top: 4px; }
+.p-bar { height: 4px; background: var(--surface-2); border-radius: 4px; overflow: hidden; margin-top: 10px; }
+.p-bar i { display: block; height: 100%; background: var(--accent); }
+.p-goal-meta { display: flex; justify-content: space-between; font: 12px var(--font-mono); color: var(--text-secondary); margin-top: 8px; }
+.p-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.p-tiles .p-card + .p-card { margin-top: 0; }
+.p-big { font: 500 28px var(--font-mono); letter-spacing: -0.02em; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.p-big small { font-size: 13px; color: var(--text-muted); margin-left: 3px; }
+.p-cal-head, .p-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.p-cal-head { font: 10px var(--font-mono); color: var(--text-muted); text-align: center; margin-bottom: 8px; }
+.p-cal span { aspect-ratio: 1; border-radius: 6px; background: var(--surface-2); }
+.p-cal span.l1 { background: rgba(196, 248, 42, 0.35); }
+.p-cal span.l2 { background: rgba(196, 248, 42, 0.65); }
+.p-cal span.l3 { background: var(--accent); }
+.p-cal span.pad { background: transparent; }
+.p-cal span.future { background: transparent; border: 1px dashed var(--border-strong-2); }
+.p-cal span.today { outline: 2px solid var(--accent); outline-offset: 1px; }
+.p-chart { position: relative; height: 150px; }
+
+.p-empty { padding-top: 40px; }
+.p-empty-title { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+
+/* DS-24: More */
+.p-foot { display: flex; gap: 8px; align-items: center; font: 11px var(--font-mono); color: var(--text-muted); margin: 28px 4px 0; }
+
+/* DS-14: bottom tabs */
+.p-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: grid; grid-template-columns: repeat(4, 1fr); height: calc(56px + env(safe-area-inset-bottom)); padding: 4px 8px env(safe-area-inset-bottom); border-top: 1px solid var(--border); background: rgba(13, 13, 18, 0.96); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.p-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 10px; font-weight: 500; color: var(--text-muted); text-decoration: none; }
+.p-tab svg { width: 24px; height: 24px; }
+.p-tab[aria-current="page"] { color: var(--accent); }

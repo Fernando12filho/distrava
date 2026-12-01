@@ -594,6 +594,14 @@ def _record_entry(record):
     }
 
 
+# DS-24: the phone's fourth tab. The desktop sidebar already lists these screens.
+@bp.route("/more")
+def more_page():
+    if current_app.config.get("LAYOUT") != "phone":
+        return redirect(url_for("main.dashboard"))
+    return render_template("more.html")
+
+
 @bp.route("/records")
 def records_page():
     db = get_db()
@@ -785,12 +793,13 @@ def dashboard():
     weekly_distance_value, _unit = analytics.convert_distance(this_week_distance, units)
 
     # Imported here: app.coach.routes imports this module at load time.
-    from app.coach.routes import today_plan
+    from app.coach.routes import goal_strip, today_plan
 
     return render_template(
         "dashboard.html",
         today=today,
         today_sessions=today_plan(db, today, units),
+        goal=goal_strip(db, today),
         has_data=has_data,
         last_import=last_import,
         weekly_distance_value=weekly_distance_value,

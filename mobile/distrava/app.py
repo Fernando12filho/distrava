@@ -59,7 +59,8 @@ class Distrava(toga.App):
 
         from app import create_app
 
-        config = {"DATABASE_URL": f"sqlite:///{db_path}"}
+        # Phone screens are their own templates (DS-14); desktop is untouched.
+        config = {"DATABASE_URL": f"sqlite:///{db_path}", "LAYOUT": "phone"}
         if SPIKE_FAKE_COACH:
             config.update(_fake_coach_config())
         flask_app = create_app(config)
@@ -79,6 +80,26 @@ class Distrava(toga.App):
         self.main_window = toga.MainWindow(title=self.formal_name)
         self.main_window.content = self.web_view
         self.main_window.show()
+        self._hide_title_bar()
+
+    def _hide_title_bar(self):
+        """DS-15: pages draw their own large titles, so the native bar would repeat them.
+
+        Toga's iOS main window always has a navigation bar and reserves its height;
+        hide it and give the web view the full screen. The page keeps clear of the
+        notch with its own safe-area padding.
+        """
+        if toga.platform.current_platform != "iOS":
+            return
+        impl = self.main_window._impl
+        container = impl.container
+        container.controller.setNavigationBarHidden(True, animated=False)
+
+        def full_height(c):
+            c.top_inset = 0
+            impl.notify_resize(c)
+
+        container.on_native_layout = full_height
 
     async def _loaded(self, widget, **kwargs):
         if not self.first_load:
