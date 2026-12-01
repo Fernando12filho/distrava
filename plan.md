@@ -137,7 +137,7 @@ _Distrava runs on your iPhone from the same Python code, with phone-made screens
 | Status | Feature | Notes |
 |---|---|---|
 | ✅ | Spike: the app runs inside an iPhone app | 2026-12-01, iOS simulator (iPhone 17): Briefcase packages `app/` unchanged; a small shell (`mobile/distrava`) starts Flask on the phone's own 127.0.0.1 and shows it in a web view. On a copy of your data the dashboard is up 2.3 s after launch; both run charts draw; the coach streams sentence by sentence. App 100 MB (Python 50, libraries 19, system modules 28, Distrava 0.9). Spike-only: a fake coach, and a start-page/probe option for checking without tapping · #46 |
-| ⏭ | Phone layouts, separate from desktop | Own templates and CSS for the phone, chosen when the phone app asks; first dashboard, activity, Coach (board as a day list, chat full screen), from a design mock first |
+| 🔨 | Phone layouts, separate from desktop | Own templates and CSS for the phone, chosen when the phone app asks; first dashboard, activity, Coach (board as a day list, chat full screen), from a design mock first. 2026-12-01: clickable mockup `design_handoff_distrava/DISTRAVA Phone.mockup.html` with proposals P1–P11, waiting on your review; approved ones become DS entries · #47 |
 | ⬜ | Runs on your own iPhone | Keychain bridge for your API key (iOS Keychain), import `export.zip` from the Files app or share sheet, install on your phone (free Apple ID: reinstall every 7 days; developer account: TestFlight) |
 | ⬜ | Read Apple Health directly | HealthKit bridge: new workouts appear without exporting; the conversion to the importer's shape is pure Python and tested with simulated records |
 | ⬜ | Android | Same code; needs Google's Android SDK licence accepted by you, then Health Connect for workouts |
@@ -306,6 +306,7 @@ From the research file's open questions. Each is asked when its milestone starts
 | ⏭ | Try the coach once with your key (Coach page → "Ask your coach…", e.g. "move Thursday's run to Saturday"); each request is one Opus call, recorded in Settings with its cost | you |
 | ⏭ | Run the topic H follow-up prompt (end of `research/PROMPT.md`), save it as `research/training-rules-H.md` | you |
 | ⬜ | Board columns (Projects kanban): the token has no `project` scope — run `gh auth refresh -s project` outside the jail, then I can move cards | you |
+| ⏭ | Review the phone mockup (open `design_handoff_distrava/DISTRAVA Phone.mockup.html`): approve, change or drop P1–P11 | you |
 | ⬜ | Android, when we get there: accept Google's Android SDK licence (Briefcase asks on `briefcase create android`) | you |
 | ⬜ | Before the app goes on your own iPhone: free Apple ID (reinstall every 7 days) or the $99/year developer account (TestFlight)? | you |
 | ✅ | Issues #7 and #9: add them to this plan | you — added to M1 and M2 |
