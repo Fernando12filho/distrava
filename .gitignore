@@ -45,3 +45,9 @@ build/
 
 # Per-machine Claude Code settings (ai-memory hooks live here)
 .claude/settings.local.json
+
+# Briefcase (phone apps): `build` is a link to ~/Developer/distrava-build,
+# outside the iCloud-synced Desktop, where code signing fails.
+/build
+/logs/
+/.briefcase/

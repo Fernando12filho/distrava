@@ -136,8 +136,14 @@ def test_render_loads_nothing_from_the_network(plan):
 def test_the_real_plan_parses():
     plan = build_roadmap.parse_plan((ROOT / "plan.md").read_text())
 
-    assert [m["id"] for m in plan["milestones"]] == ["M1", "M2", "M3", "M4"]
+    assert [m["id"] for m in plan["milestones"]] == ["M1", "M2", "M3", "M4", "M5"]
     assert all(r["tag"] in {"R", "Y", "S", "A"} for r in plan["rules"])
+
+
+def test_heading_lists_every_milestone_in_order():
+    plan = build_roadmap.parse_plan((ROOT / "plan.md").read_text())
+
+    assert "Roadmap · M1 → M2 → M3 → M4 → M5</h1>" in build_roadmap.render(plan)
 
 
 def test_the_committed_roadmap_page_matches_plan_md():

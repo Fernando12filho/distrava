@@ -302,7 +302,7 @@ def render(plan):
   <div class="top">
     <div>
       <div class="wordmark">D<span>I</span>STRAVA</div>
-      <h1>Roadmap · M1 → M2 → M3 → M4</h1>
+      <h1>Roadmap · {" → ".join(m["id"] for m in plan["milestones"])}</h1>
     </div>
     <div class="meta">
       Updated {html.escape(plan['updated'])} · from plan.md
