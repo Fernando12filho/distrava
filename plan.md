@@ -1,6 +1,6 @@
 # Plan — Distrava
 
-_Living document. Updated at the end of every piece of work. Last update: 2026-11-10._
+_Living document. Updated at the end of every piece of work. Last update: 2026-11-11._
 
 **See it visually:** open `docs/roadmap.html` in a browser. It is generated from
 this file (`python scripts/build_roadmap.py`), so the two never disagree.
@@ -272,6 +272,7 @@ From the research file's open questions. Each is asked when its milestone starts
 | 2026-11-10 | Your calls: sets and weight are optional (DS-11); reps are a suggestion, you change the exercise, not the numbers (swap and add by hand); the coach's card shows only the decision and Undo moves to the chat (DS-10); workouts with no session show on their day, Newer/Older between activities (DS-12); a half-written chat message survives moving around. Topic H rewritten around your goal, with rep ranges added |
 | 2026-11-10 | Goal path designed with a clickable mockup (new user and existing user). Your calls: only the first question is required; "season" is hidden in setup; months with phases once research supports it, weeks until then; the coach always gets a small block (goal, profile, this week) and fetches history with its tools; injuries are one skippable question. Your memory diagram compared with the app: phases, revision checks and a change log are not built and became their own row. Tests written before any code: goal setup, goal routes, goal context and `get_goals`, `ask_user` (AC-17, AC-21, AC-22) |
 | 2026-11-10 | Built from those tests: goal setup on the Coach page (the app's questions, no AI), the goal strip with "Week 1 of 12", "Plan this week", `get_goals`, the goal sent with every request, and `ask_user` with option buttons. On a copy of your data: your Settings goal is offered to keep, your 2 runs and 4 gym days are prefilled, 12 weeks runs until Feb 01 |
+| 2026-11-11 | You reported the coach stopping when you change page. Your data showed it never stopped: every request saved its answer. The page didn't know a request was still running, so coming back showed nothing and "Plan this week" was still there; on 2026-11-10 at 13:42 a second plan started 5 seconds after the first and replaced it. Now the server knows a request is running: coming back shows "Coach is working" with its steps and the answer appears without a reload; a second request is refused until the first is done |
 
 ## 8. Waiting on
 

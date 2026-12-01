@@ -483,6 +483,17 @@
         {% endfor %}
       </div>
       {% endif %}
+      {# The coach keeps working when you leave the page; coming back shows where it is. #}
+      {% if coach.working %}
+      <div class="coach-thread">
+        <div class="msg user">{{ coach.working.request }}</div>
+        <div class="msg coach thinking" data-coach-working data-working-url="{{ url_for('coach.coach_working') }}"><span class="who">COACH</span>
+          <ol class="msg-live-plan"{% if not coach.working.plan %} hidden{% endif %}>{% for s in coach.working.plan %}<li{% if s.done %} class="done"{% endif %}>{{ s.text }}</li>{% endfor %}</ol>
+          <ul class="msg-live-steps"{% if not coach.working.steps %} hidden{% endif %}>{% for s in coach.working.steps %}<li>{{ s }}</li>{% endfor %}</ul>
+          <span>Coach is working… The answer will appear here.</span>
+        </div>
+      </div>
+      {% endif %}
       {# DS-13: goal setup is the app asking, not the AI: free, instant, and it works with no key.
          Below the thread, where a chat's next message goes, so it's in view. #}
       {% if goal.question %}
@@ -549,7 +560,7 @@
       {# DS-07: one box that grows as you type, the send arrow inside it. While the
          coach works, the thread's "Coach is thinking…" is the loading state. #}
       <form method="post" action="{{ url_for('coach.ask_coach', week=week_start.isoformat()) }}" class="composer" data-live-form data-busy-label="">
-        <textarea name="message" rows="1" maxlength="1000" required placeholder="Ask your coach…" aria-label="Message the coach"></textarea>
+        <textarea name="message" rows="1" maxlength="1000" required placeholder="{{ 'The coach is working…' if coach.working else 'Ask your coach…' }}" aria-label="Message the coach"{% if coach.working %} disabled{% endif %}></textarea>
         <button type="submit" class="composer-send" title="Send (Enter)" aria-label="Send">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
@@ -565,5 +576,5 @@
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='coach.js') }}"></script>
-<script>initCoachBoard(); initLiveForms(); scrollThreadToEnd();</script>
+<script>initCoachBoard(); initLiveForms(); scrollThreadToEnd(); watchWorking();</script>
 {% endblock %}

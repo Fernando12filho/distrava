@@ -90,6 +90,7 @@ function swapCoachLayout(html, url, { scrollThread = false } = {}) {
   history.replaceState(null, "", url);
   initCoachBoard();
   restoreDraft();
+  watchWorking();
   if (window.syncCollapsibles) window.syncCollapsibles();
 }
 
@@ -166,12 +167,14 @@ function showPendingMessage(form) {
       }
       panelBody.scrollTop = panelBody.scrollHeight;
     },
-    fail() {
+    fail(busy) {
       question.remove();
       thinking.remove();
       const note = document.createElement("span");
       note.className = "msg-note";
-      note.textContent = "Couldn't reach the coach. Nothing changed; your message is back in the box.";
+      note.textContent = busy
+        ? "The coach is still working on your last request. Your message is back in the box."
+        : "Couldn't reach the coach. Nothing changed; your message is back in the box.";
       thread.appendChild(note);
       textarea.value = text;
       saveDraft(text);
@@ -231,6 +234,7 @@ function growComposer(textarea) {
 // sentence as it arrives, then swaps in the saved board when the coach is done.
 async function askStreaming(form, body, pending) {
   const response = await fetch(form.action, { method: "POST", body, headers: { Accept: "text/event-stream" } });
+  if (response.status === 409) throw new Error("busy");
   if (!response.ok || !(response.headers.get("content-type") || "").includes("text/event-stream")) {
     throw new Error(`ask failed: ${response.status}`);
   }
@@ -294,7 +298,7 @@ function initLiveForms() {
       form.classList.remove("is-saving");
       button.disabled = false;
       button.innerHTML = label;
-      if (pending) pending.fail();
+      if (pending) pending.fail(error.message === "busy");
       else document.getElementById("move-error").hidden = false;
     }
   });
@@ -316,4 +320,38 @@ function initLiveForms() {
   });
 
   restoreDraft();
+}
+
+// Coming back to the page while the coach works: follow its steps, then show
+// the saved answer, without a reload.
+let workingTimer = null;
+function watchWorking() {
+  clearTimeout(workingTimer);
+  const box = document.querySelector("[data-coach-working]");
+  if (!box) return;
+  workingTimer = setTimeout(async () => {
+    try {
+      const state = await (await fetch(box.dataset.workingUrl)).json();
+      if (!state.working) {
+        const page = await fetch(window.location.href);
+        swapCoachLayout(await page.text(), page.url, { scrollThread: true });
+        return;
+      }
+      const steps = box.querySelector(".msg-live-steps");
+      steps.replaceChildren(...state.steps.map((text) => Object.assign(document.createElement("li"), { textContent: text })));
+      steps.hidden = state.steps.length === 0;
+      const plan = box.querySelector(".msg-live-plan");
+      plan.replaceChildren(
+        ...state.plan.map((step) => {
+          const item = Object.assign(document.createElement("li"), { textContent: step.text });
+          item.classList.toggle("done", step.done);
+          return item;
+        }),
+      );
+      plan.hidden = state.plan.length === 0;
+    } catch (error) {
+      // A missed check is retried; the answer is saved either way.
+    }
+    watchWorking();
+  }, 1500);
 }

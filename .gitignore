@@ -13,6 +13,7 @@ export.zip
 export*.zip
 /*.gpx
 /*.csv
+/todo.md
 
 # UI screenshots from scripts/screenshots.py
 screenshots/
@@ -41,3 +42,6 @@ build/
 
 # Local git worktrees
 .claude/worktrees/
+
+# Per-machine Claude Code settings (ai-memory hooks live here)
+.claude/settings.local.json

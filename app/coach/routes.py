@@ -1,3 +1,4 @@
+import copy
 import json
 import queue
 import threading
@@ -549,6 +550,7 @@ def _coach_view(db, week_start, sessions, days, units):
             ]
     applied = latest if latest is not None and _undoable(db, latest) else None
     return {
+        "working": _working().snapshot(),
         "pending": pending,
         "thread": [
             {
@@ -791,7 +793,7 @@ def board_page():
     coach = _coach_view(db, week_start, sessions, days, units)
     goal = _goal_view(db, today, units)
     plan_week = None
-    if goal["state"] == "set" and not coach["pending"] and _first_changeable_day(week_start, today) < DAYS_PER_WEEK:
+    if goal["state"] == "set" and not coach["pending"] and not coach["working"] and _first_changeable_day(week_start, today) < DAYS_PER_WEEK:
         started = week_start <= today and today.weekday() > 0
         plan_week = "Plan the rest of this week" if started else "Plan this week"
     if selected:
@@ -1203,6 +1205,50 @@ def _research():
         return None
 
 
+class _Working:
+    """The coach request in progress, if any, so a page opened mid-request can show it
+    and a second request can't replace the first. Kept in memory on purpose: a restart
+    ends any request, so this can never go stale."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._current = None
+
+    def start(self, message, week_start):
+        with self._lock:
+            if self._current is not None:
+                return False
+            self._current = {"request": message, "week": week_start.isoformat(), "steps": [], "plan": []}
+            return True
+
+    def note(self, event):
+        with self._lock:
+            if self._current is None:
+                return
+            if event["type"] == "step":
+                self._current["steps"].append(event["text"])
+            elif event["type"] == "plan":
+                self._current["plan"] = event["steps"]
+
+    def finish(self):
+        with self._lock:
+            self._current = None
+
+    def snapshot(self):
+        with self._lock:
+            return copy.deepcopy(self._current)
+
+
+def _working():
+    return current_app.extensions.setdefault("coach_working", _Working())
+
+
+@bp.route("/working")
+def coach_working():
+    found = _working().snapshot()
+    return jsonify({"working": found is not None, **(found or {})})
+
+
 @bp.route("/weeks/<week>/ask", methods=["POST"])
 def ask_coach(week):
     db = get_db()
@@ -1218,7 +1264,17 @@ def ask_coach(week):
     chosen = assistant.provider()
     if chosen is None:
         return redirect(_board_url(week_start), code=303)
+    working = _working()
+    if not working.start(message, week_start):
+        abort(409)
+    try:
+        return _ask_coach(db, message, week_start, chosen, working)
+    except BaseException:
+        working.finish()
+        raise
 
+
+def _ask_coach(db, message, week_start, chosen, working):
     # AC-17: when the coach is waiting on a question, this message is the answer
     # and continues that request, in the week it was asked from.
     waiting_on = _open_question(db)
@@ -1259,6 +1315,7 @@ def ask_coach(week):
         def record(event):
             if event["type"] == "step":
                 steps.append(event["text"])
+            working.note(event)
             on_event(event)
 
         try:
@@ -1274,7 +1331,10 @@ def ask_coach(week):
             )
         except ProviderError as err:
             result = {"status": "failed", "reply": str(err), "calls": [], "after": None, "changes": []}
-        _save_proposal(db, coach_week, conversation, message, result, steps or None)
+        try:
+            _save_proposal(db, coach_week, conversation, message, result, steps or None)
+        finally:
+            working.finish()
 
     if "text/event-stream" in request.headers.get("Accept", ""):
         return _event_stream(run, _board_url(week_start))
@@ -1296,6 +1356,9 @@ def _event_stream(run, done_url):
             events.put(None)
 
     def frames():
+        # Started on the first read, once Flask hands this stream its own copy of the
+        # request context: the worker then never shares the database session with it.
+        # The server always reads the first event, so this runs even if the page has gone.
         threading.Thread(target=work, daemon=True).start()
         while (event := events.get()) is not None:
             yield f"data: {json.dumps(event)}\n\n"
