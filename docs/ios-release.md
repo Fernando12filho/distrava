@@ -4,9 +4,11 @@ Builds reach the phone through TestFlight internal testing: no App Review,
 the TestFlight app installs each new build by itself, and a build lasts 90
 days. `scripts/release_ios.py` builds, signs and uploads.
 
-The app ships under the existing App Store Connect record
-`com.fernandomelo.distrava` (HealthKit and background delivery already set
-up), as version 2.0 so its builds sort after the earlier native 1.0.
+The app ships under the app ID `com.fernandomelo.distrava`, which the earlier
+native app registered (HealthKit and background delivery already on it), as
+version 2.0 so its builds sort after that app's 1.0. That app was installed
+from Xcode, not TestFlight, so its App Store Connect record had to be created
+(step 3 below).
 
 ## One-time setup
 
@@ -19,8 +21,18 @@ up), as version 2.0 so its builds sort after the earlier native 1.0.
    export DISTRAVA_TEAM_ID=XXXXXXXXXX
    ```
 
-3. **On the iPhone**: TestFlight installed, you in the app's internal testing
-   group, and TestFlight → Distrava → **Automatic Updates** on.
+3. **An App Store Connect record for the app ID**: appstoreconnect.apple.com →
+   Apps → + → New App → iOS, name `Distrava` (or e.g. `Distrava Training` if
+   taken; only the store name), bundle ID `com.fernandomelo.distrava`, SKU
+   `distrava-ios`. Without it the upload stops with "Error Downloading App
+   Information" (Xcode's distribution log says `missingApp`).
+4. **On the iPhone**: TestFlight installed; after the first upload, App Store
+   Connect → the app → TestFlight → Internal Testing → a group with you in it;
+   accept the invite on the phone, then TestFlight → Distrava → **Automatic
+   Updates** on.
+
+If an upload fails after the archive was built, rerun only the export step the
+script printed (`xcodebuild -exportArchive …`); there's no need to rebuild.
 
 ### Optional: an App Store Connect API key instead of the Xcode login
 

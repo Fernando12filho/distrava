@@ -128,6 +128,13 @@ _HINTS = [
         f"instead ({DOCS}): it doesn't expire like the Xcode login.",
     ),
     (
+        # Seen 2026-12-01: the distribution log said missingApp(bundleId: ...).
+        "Error Downloading App Information",
+        "Usually App Store Connect has no app record for this bundle ID yet: "
+        "appstoreconnect.apple.com → Apps → + → New App, pick the bundle ID, then upload "
+        f"again ({DOCS}). The archive is already built; only the export step needs rerunning.",
+    ),
+    (
         "No Accounts",
         f"Xcode has no Apple account: add it in Xcode → Settings → Accounts, or use an API key ({DOCS}).",
     ),

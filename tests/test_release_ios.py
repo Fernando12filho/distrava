@@ -147,6 +147,15 @@ def test_an_expired_xcode_login_says_how_to_fix_it():
     assert "API key" in report
 
 
+def test_a_missing_app_record_says_to_create_it():
+    # Xcode only says "Error Downloading App Information"; the cause is in its
+    # distribution log: App Store Connect has no app for this bundle ID.
+    report = release_ios.explain_failure("error: exportArchive Error Downloading App Information\n** EXPORT FAILED **\n")
+
+    assert "App Store Connect" in report
+    assert "New App" in report
+
+
 def test_an_unknown_failure_points_to_the_full_log():
     report = release_ios.explain_failure("something odd\n** ARCHIVE FAILED **\n")
 
