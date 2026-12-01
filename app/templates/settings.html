@@ -128,7 +128,7 @@
   <form id="wipe-form" method="post" action="{{ url_for('main.settings_wipe') }}"></form>
 
   <section class="card" id="ai">
-    <div class="card-header"><div><div class="title">AI coach</div><div class="card-subtitle">Anthropic · your own API key, kept in the macOS keychain · the only data that ever leaves this machine</div></div></div>
+    <div class="card-header"><div><div class="title">AI coach</div><div class="card-subtitle">{% if config.LAYOUT == 'phone' %}Anthropic · your own API key, kept in the iOS Keychain on this phone · the only data that ever leaves this phone{% else %}Anthropic · your own API key, kept in the macOS keychain · the only data that ever leaves this machine{% endif %}</div></div></div>
     {% if ai.message %}<p class="ai-message">{{ ai.message }}</p>{% endif %}
     <div class="field-rows">
       <div class="field-row">
@@ -165,7 +165,7 @@
     </div>
     <div class="about-right">
       <span class="status-dot"></span>
-      <span class="topbar-meta">Your data never leaves this machine</span>
+      <span class="topbar-meta">Your data never leaves this {{ 'phone' if config.LAYOUT == 'phone' else 'machine' }}</span>
     </div>
   </section>
 

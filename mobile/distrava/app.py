@@ -15,35 +15,16 @@ from werkzeug.serving import make_server
 
 _STARTED = time.perf_counter()
 
-# Spike only (#46): no keychain bridge yet, so the coach answers from a fake
-# provider. That is enough to prove streaming works inside the phone's web view
-# without a real key or a paid call.
-SPIKE_FAKE_COACH = True
 
+def _use_bundled_certificates():
+    """Python on iOS has no system list of trusted certificates, so the coach's
+    HTTPS call to the provider would fail; certifi ships one with the app."""
+    import ssl
 
-def _fake_coach_config():
-    from app.coach.keystore import MemoryKeystore
-    from app.coach.providers import FakeProvider
+    import certifi
 
-    class SlowFake(FakeProvider):
-        # Words arrive with a pause, like a real model, so streaming is visible.
-        def complete(self, task, system, messages, tools=None, on_text=None):
-            def slow(piece):
-                time.sleep(0.08)
-                on_text(piece)
-
-            return super().complete(task, system, messages, tools, slow if on_text else None)
-
-    reply = {
-        "text": (
-            "This answer comes from the spike's fake coach. Each word is sent to the "
-            "phone as it is written, the same way the real coach streams. Nothing "
-            "here was planned or changed."
-        )
-    }
-    keystore = MemoryKeystore()
-    keystore.set("spike-fake-key-not-a-real-one")
-    return {"KEYSTORE": keystore, "PROVIDER_FACTORY": lambda key: SlowFake([reply] * 8)}
+    os.environ.setdefault("SSL_CERT_FILE", certifi.where())
+    return ssl.create_default_context().cert_store_stats()["x509_ca"]
 
 
 def _log(message):
@@ -58,18 +39,16 @@ class Distrava(toga.App):
         _log(f"data folder {data_dir} (database present: {db_path.exists()})")
 
         from app import create_app
+        from distrava.config import phone_config
 
-        # Phone screens are their own templates (DS-14); desktop is untouched.
-        config = {"DATABASE_URL": f"sqlite:///{db_path}", "LAYOUT": "phone"}
-        if SPIKE_FAKE_COACH:
-            config.update(_fake_coach_config())
+        _log(f"trusted certificates: {_use_bundled_certificates()}")
+        config = phone_config(db_path, os.environ)
         flask_app = create_app(config)
-        _log("flask app created")
+        _log(f"flask app created (keystore: {type(config['KEYSTORE']).__name__})")
 
         # Port 0: the phone picks a free port, so nothing clashes with other apps.
         self.server = make_server("127.0.0.1", 0, flask_app, threaded=True)
-        # Spike only (#46): open a chosen page so charts and the coach can be
-        # checked on the simulator without tapping through the app.
+        # For simulator checks: open a chosen page without tapping through the app.
         start = os.environ.get("DISTRAVA_START_PATH", "").lstrip("/")
         url = f"http://127.0.0.1:{self.server.server_port}/{start}"
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -106,8 +85,7 @@ class Distrava(toga.App):
             return
         self.first_load = False
         _log("first page loaded")
-        # Spike only (#46): run a check inside the web view (count charts, scroll,
-        # send a coach message) and log what it returns.
+        # For simulator checks: run a script inside the web view and log what it returns.
         probe = os.environ.get("DISTRAVA_PROBE_JS")
         if probe:
             result = await self.web_view.evaluate_javascript(probe)
