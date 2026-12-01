@@ -126,6 +126,33 @@ def test_a_real_build_folder_is_refused_with_the_reason(tmp_path):
         release_ios.ensure_build_link(root, tmp_path / "Developer" / "distrava-build")
 
 
+XCODE_LOGIN_EXPIRED = """\
+/x/Distrava.xcodeproj: error: No profiles for 'com.example.app' were found: Xcode couldn't find any iOS App Development provisioning profiles matching 'com.example.app'. (in target 'Distrava' from project 'Distrava')
+/x/Distrava.xcodeproj: error: The operation couldn't be completed. Unable to log in with account 'someone@example.com'. The login details for account 'someone@example.com' were rejected. (in target 'Distrava' from project 'Distrava')
+** ARCHIVE FAILED **
+"""
+
+
+def test_a_failed_build_shows_its_errors_not_a_traceback():
+    report = release_ios.explain_failure(XCODE_LOGIN_EXPIRED)
+
+    assert "No profiles for 'com.example.app'" in report
+    assert "Unable to log in with account" in report
+
+
+def test_an_expired_xcode_login_says_how_to_fix_it():
+    report = release_ios.explain_failure(XCODE_LOGIN_EXPIRED)
+
+    assert "Xcode → Settings → Accounts" in report
+    assert "API key" in report
+
+
+def test_an_unknown_failure_points_to_the_full_log():
+    report = release_ios.explain_failure("something odd\n** ARCHIVE FAILED **\n")
+
+    assert "full log" in report
+
+
 def test_only_committed_code_is_released():
     assert release_ios.is_clean("")
     assert not release_ios.is_clean(" M app/routes.py\n")

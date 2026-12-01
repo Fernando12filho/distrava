@@ -119,10 +119,46 @@ def is_clean(porcelain_status):
     return porcelain_status.strip() == ""
 
 
+# Known causes, matched on Xcode's own wording, with what to do about them.
+_HINTS = [
+    (
+        "Unable to log in with account",
+        "Xcode's saved Apple login has expired: open Xcode → Settings → Accounts and sign in "
+        "again, then run this again. If it keeps happening, use an App Store Connect API key "
+        f"instead ({DOCS}): it doesn't expire like the Xcode login.",
+    ),
+    (
+        "No Accounts",
+        f"Xcode has no Apple account: add it in Xcode → Settings → Accounts, or use an API key ({DOCS}).",
+    ),
+]
+
+
+def explain_failure(output):
+    """Xcode's verdict sits among thousands of lines; show only the errors and a way out."""
+    errors = sorted({line.strip() for line in output.splitlines() if "error:" in line})
+    lines = ["Xcode failed with:"] + [f"  {e}" for e in errors] if errors else ["Xcode failed without an error line."]
+    hints = [hint for marker, hint in _HINTS if marker in output]
+    lines += [""] + hints if hints else ["", "Not a known cause: the full log has every line."]
+    return "\n".join(lines)
+
+
 def _run(command, dry_run):
     print("$ " + " ".join(command), flush=True)
     if not dry_run:
         subprocess.run(command, cwd=ROOT, check=True)
+
+
+def _run_xcode(command, log_path, dry_run):
+    print("$ " + " ".join(command), flush=True)
+    if dry_run:
+        return
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(log_path, "w") as log:
+        result = subprocess.run(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
+    if result.returncode != 0:
+        print(explain_failure(log_path.read_text(errors="replace")))
+        sys.exit(f"release_ios: stopped. The full log is {log_path}")
 
 
 def main(argv=None):
@@ -157,8 +193,10 @@ def main(argv=None):
     if not args.dry_run:
         OUT.mkdir(parents=True, exist_ok=True)
         options.write_bytes(export_options_plist(settings["team_id"]))
-    _run(archive_cmd, args.dry_run)
-    _run(upload_cmd, args.dry_run)
+    print("Archiving for iPhone (a few minutes)…", flush=True)
+    _run_xcode(archive_cmd, OUT / f"archive-{number}.log", args.dry_run)
+    print("Uploading to App Store Connect…", flush=True)
+    _run_xcode(upload_cmd, OUT / f"upload-{number}.log", args.dry_run)
     if args.dry_run:
         print("Dry run: nothing was built or uploaded.")
     else:
