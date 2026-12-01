@@ -32,7 +32,7 @@
         else 'coach' if endpoint.startswith('coach.')
         else 'more' %}
     {% macro tab(name, url, label, icon) %}
-      <a href="{{ url }}" data-tab="{{ name }}"{% if active_tab == name %} aria-current="page"{% endif %} class="p-tab">
+      <a href="{{ url }}" data-tab="{{ name }}"{% if active_tab == name %} aria-current="page"{% endif %}{% if name == 'coach' and coach_busy %} data-busy title="The coach is working"{% endif %} class="p-tab">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ icon | safe }}</svg>
         <span>{{ label }}</span>
       </a>

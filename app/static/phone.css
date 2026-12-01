@@ -128,6 +128,115 @@ body.phone::before { content: ""; position: fixed; top: 0; left: 0; right: 0; he
 .p-effort .effort-step { min-height: 44px; }
 .p-effort .effort-step .effort-label { display: none; }
 
+/* DS-19: Coach. The wrapper keeps coach.js's class names; undo their desktop layout. */
+.phone .coach-layout { display: block; }
+.phone .coach-board { overflow: visible; padding: 0; container-type: normal; }
+.p-coach-seg { margin-top: 2px; }
+body[data-pane="week"] .p-coach-seg [data-pane="week"],
+body[data-pane="chat"] .p-coach-seg [data-pane="chat"] { background: var(--surface-2); color: var(--text-primary); }
+body[data-pane="chat"] .p-pane-week { display: none; }
+body:not([data-pane="chat"]) .p-pane-chat { display: none; }
+.p-work { position: absolute; top: 9px; right: 14px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px rgba(196, 248, 42, 0.6); display: none; animation: p-pulse 1s infinite alternate; }
+/* While a request runs, or streams in this page. */
+body:has([data-coach-working], .msg.coach.thinking) .p-work { display: block; }
+@keyframes p-pulse { to { opacity: 0.3; } }
+
+.p-weeknav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 6px; text-align: center; }
+.p-weeknav b { display: block; font: 500 14px var(--font-mono); }
+.p-iconbtn { width: 44px; height: 44px; flex: none; border-radius: 10px; border: 1px solid var(--border); background: none; color: var(--text-secondary); font-size: 20px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.p-thisweek { display: block; text-align: center; min-height: 36px; }
+.p-goal { margin-top: 10px; }
+.p-invite { border-color: rgba(196, 248, 42, 0.35); }
+.p-fold > summary { list-style: none; cursor: pointer; }
+.p-fold > summary::-webkit-details-marker { display: none; }
+.p-fold .p-link { display: inline-flex; min-height: 44px; align-items: center; }
+.p-form { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.p-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--text-secondary); }
+.p-form .fld { min-height: 44px; font-size: 16px; }
+
+/* DS-21 */
+.p-week-summary { margin-top: 10px; padding: 0 16px; }
+.p-summary-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; list-style: none; cursor: pointer; font-size: 14px; color: var(--text-secondary); }
+.p-summary-line::-webkit-details-marker { display: none; }
+.p-summary-line b { color: var(--text-primary); font-weight: 600; }
+.p-summary-body { border-top: 1px solid var(--divider); padding: 12px 0 14px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.p-gap { margin-top: 10px; }
+.p-hard-set { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: baseline; }
+.p-hard-set b { font: 500 15px var(--font-mono); }
+
+.p-banner { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 10px; padding: 12px 14px; border-radius: 12px; background: rgba(196, 248, 42, 0.06); border: 1px solid rgba(196, 248, 42, 0.25); color: var(--text-primary); font: 14px var(--font-ui); text-align: left; }
+.p-proposal { margin-top: 10px; border-color: rgba(196, 248, 42, 0.3); background: rgba(196, 248, 42, 0.04); }
+.p-proposal .proposal-changes { margin: 8px 0 4px; padding-left: 18px; font-size: 14px; }
+.p-two, .p-three { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.p-three { grid-template-columns: repeat(3, 1fr); margin: 8px 0; }
+.p-two .p-btn-block { margin-top: 0; }
+
+/* DS-19: days as a list */
+.p-days { margin-top: 8px; }
+.p-day { display: grid; grid-template-columns: 48px 1fr; gap: 10px; padding: 12px 0; border-top: 1px solid var(--divider); }
+.p-day:first-child { border-top: none; }
+.p-day-head { font: 11px var(--font-mono); color: var(--text-muted); letter-spacing: 0.08em; padding-top: 6px; }
+.p-day-head b { display: block; font: 500 22px var(--font-mono); color: var(--text-primary); letter-spacing: -0.02em; }
+.p-day.today .p-day-head, .p-day.today .p-day-head b { color: var(--accent); }
+.p-day-list { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.p-sess { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: inherit; text-decoration: none; }
+.p-day.today .p-sess { border-color: rgba(196, 248, 42, 0.35); }
+.p-sess.done { opacity: 0.6; }
+.p-sess.rest { background: transparent; border-style: dashed; }
+.p-sess.rest .p-row-title { color: var(--text-secondary); font-weight: 500; }
+.p-sess.unplanned { background: transparent; }
+.p-sess.ghost-add, .p-sess[class*="ghost-"] { border: 1px dashed rgba(196, 248, 42, 0.7); background: rgba(196, 248, 42, 0.04); }
+.p-matched { display: block; font: 12px var(--font-mono); color: var(--text-secondary); padding: 4px 12px 0; text-decoration: none; }
+.p-empty-day { padding: 14px 0; }
+.p-add { margin-top: 14px; }
+.p-add > summary { width: 100%; }
+.p-template-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.p-template-list .p-btn { font-size: 14px; }
+
+/* DS-20: the session sheet */
+.p-sheet-wrap { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; justify-content: flex-end; }
+.p-sheet-backdrop { flex: 1; background: rgba(0, 0, 0, 0.5); }
+.p-sheet { max-height: 82dvh; overflow-y: auto; background: var(--surface); border-top: 1px solid var(--border-strong-2); border-radius: 20px 20px 0 0; padding: 8px 16px calc(20px + env(safe-area-inset-bottom)); }
+.p-grab { width: 36px; height: 5px; border-radius: 3px; background: var(--border-strong-2); margin: 0 auto 12px; }
+.p-sheet-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 8px; }
+.p-sheet-title { font-size: 21px; font-weight: 700; margin: 0; letter-spacing: -0.02em; }
+.p-sheet-line { display: block; width: 100%; border: none; border-top: 1px solid var(--divider); background: none; color: var(--text-primary); font: 16px var(--font-ui); text-align: left; }
+.p-sheet-line > summary { display: flex; justify-content: space-between; align-items: center; min-height: 52px; list-style: none; cursor: pointer; }
+.p-sheet-line > summary::-webkit-details-marker { display: none; }
+button.p-sheet-line { min-height: 52px; }
+.p-danger { color: var(--negative); }
+.p-day-picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding-bottom: 12px; }
+.p-exercise { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--divider); }
+.p-exercise > .p-row-main { flex: 1 1 100%; }
+.p-exercise-actions { display: flex; gap: 8px; align-items: center; flex: 1 1 100%; }
+.p-exercise-actions .exercise-pick { flex: 1; }
+.p-exercise-actions select { width: 100%; }
+.p-exercise select, .p-add-exercise select { min-height: 40px; max-width: 100%; font-size: 15px; }
+.p-add-exercise { padding: 10px 0 14px; }
+.p-set-exercise { padding: 10px 0; border-top: 1px solid var(--divider); }
+.p-set-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.p-set-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.p-set-form label { display: flex; flex-direction: column; font-size: 11px; color: var(--text-muted); }
+.p-set-form .volume-input { width: 64px; min-height: 40px; font-size: 16px; }
+
+/* DS-22: in Chat the page is one screen tall (title, switch, thread, composer)
+   and only the thread scrolls, like a messaging app. */
+body[data-pane="chat"] { box-sizing: border-box; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
+body[data-pane="chat"] .p-head { flex: none; }
+body[data-pane="chat"] .p-body { flex: 1; min-height: 0; padding-bottom: 0; display: flex; flex-direction: column; }
+body[data-pane="chat"] .coach-layout { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.p-pane-chat { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 -16px; }
+body:not([data-pane="chat"]) .p-pane-chat { display: none; }
+.phone .coach-panel-body { flex: 1; overflow-y: auto; padding: 8px 16px 16px; }
+.p-composer-foot { flex-direction: row; align-items: flex-end; gap: 8px; padding: 10px 12px; }
+.p-composer-foot .composer { flex: 1; }
+.p-composer-foot .composer textarea { font-size: 16px; } /* 16px stops iOS zooming on focus */
+.p-composer-foot .new-chat .p-iconbtn { width: 40px; height: 40px; }
+
+/* DS-22: the Coach tab pulses on every page while the coach works. */
+.p-tab[data-busy] { position: relative; }
+.p-tab[data-busy]::after { content: ""; position: absolute; top: 6px; left: calc(50% + 8px); width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: p-pulse 1s infinite alternate; }
+
 /* DS-24: More */
 .p-foot { display: flex; gap: 8px; align-items: center; font: 11px var(--font-mono); color: var(--text-muted); margin: 28px 4px 0; }
 

@@ -1255,6 +1255,15 @@ def _working():
     return current_app.extensions.setdefault("coach_working", _Working())
 
 
+# DS-22: on the phone the Coach tab pulses on every page while a request runs,
+# so leaving the Coach page never hides that the coach is still working.
+@bp.app_context_processor
+def coach_busy():
+    if current_app.config.get("LAYOUT") != "phone":
+        return {}
+    return {"coach_busy": _working().snapshot() is not None}
+
+
 @bp.route("/working")
 def coach_working():
     found = _working().snapshot()
