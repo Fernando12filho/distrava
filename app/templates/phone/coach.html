@@ -1,0 +1,515 @@
+{% extends "base.html" %}
+{% from "_effort.html" import effort_panel %}
+{% from "_explain.html" import explain %}
+{% set status_labels = {"planned": "Planned", "done": "Done", "partial": "Partial", "skipped": "Skipped", "moved": "Moved"} %}
+{% set status_buttons = [("done", "Done"), ("partial", "Partial"), ("skipped", "Skip")] %}
+{% set board_url = url_for('coach.board_page', week=week_start.isoformat()) %}
+
+{% block title %}Coach{% endblock %}
+{% block phone_head %}
+  <h1 class="p-title">Coach</h1>
+  {# DS-19: Week / Chat. The choice lives on <body>, which coach.js never replaces. #}
+  <div class="p-seg p-coach-seg" role="tablist">
+    <button type="button" data-pane="week" role="tab">Week</button>
+    <button type="button" data-pane="chat" role="tab">Chat<span class="p-work" aria-hidden="true"></span></button>
+  </div>
+{% endblock %}
+
+{% block content %}
+<div class="coach-layout p-coach">
+
+  {# ── Week ─────────────────────────────────────────────────────────── #}
+  <div class="coach-board p-pane-week">
+    <nav class="p-weeknav" aria-label="Weeks">
+      <a class="p-iconbtn" href="{{ prev_url }}" aria-label="Previous week">‹</a>
+      <div><span class="p-eyebrow">{{ 'This week' if is_this_week else 'Week ' ~ week_number }}</span><b>{{ range_label }}</b></div>
+      <a class="p-iconbtn" href="{{ next_url }}" aria-label="Next week">›</a>
+    </nav>
+    {% if not is_this_week %}<a class="p-link p-thisweek" href="{{ this_week_url }}">Back to this week</a>{% endif %}
+
+    <div class="move-error" id="move-error" hidden>Couldn't save that change. The week is unchanged.</div>
+
+    {# DS-13 on the phone: the goal above the week; setup happens in Chat. #}
+    <section class="p-card p-goal{% if goal.state == 'none' %} p-invite{% endif %}">
+      <div class="p-label">Training for</div>
+      {% if goal.state == 'none' %}
+        <div class="p-goal-text">You haven't set a goal yet</div>
+        <p class="p-muted">The coach plans every week toward one goal. One question is required, the rest you can skip.</p>
+        <a class="p-btn p-btn-primary p-btn-block" href="#goal-setup" data-pane="chat">Set your goal</a>
+      {% else %}
+        <div class="p-goal-text">{{ goal.summary }}</div>
+        {% if goal.bigger %}<div class="p-row-sub">Part of: {{ goal.bigger }}</div>{% endif %}
+        {% if goal.state == 'ended' %}
+          <div class="p-goal-meta"><span>{{ goal.block.weeks }} weeks · finished {{ goal.ends_on.strftime('%b %d') }}</span></div>
+          <form method="post" action="{{ url_for('coach.next_goal') }}" data-saving-form>
+            <input type="hidden" name="week" value="{{ week_start.isoformat() }}" />
+            <button type="submit" class="p-btn p-btn-primary p-btn-block">Set the next goal</button>
+          </form>
+        {% elif goal.block %}
+          <div class="p-bar"><i style="width:{{ '%.2f'|format(100 * goal.block.week / goal.block.weeks) }}%"></i></div>
+          <div class="p-goal-meta"><span>Week {{ goal.block.week }} of {{ goal.block.weeks }}</span><span>until {{ goal.ends_on.strftime('%b %d') }}</span></div>
+        {% endif %}
+        {% if goal.state != 'ended' %}
+          {% if plan_week and provider_connected %}
+          <form method="post" action="{{ url_for('coach.ask_coach', week=week_start.isoformat()) }}" data-plan-week data-saving-form data-busy-label="Planning…">
+            <input type="hidden" name="message" value="{{ plan_week }} toward my goal." />
+            <button type="submit" class="p-btn p-btn-primary p-btn-block">{{ plan_week }}</button>
+          </form>
+          {% elif plan_week %}
+          <a class="p-btn p-btn-block" data-plan-week href="{{ url_for('main.settings_page') }}">Connect the coach to plan</a>
+          {% endif %}
+        {% endif %}
+        <details class="p-fold">
+          <summary class="p-link">Edit goal</summary>
+          <form method="post" action="{{ url_for('coach.edit_goal') }}" class="p-form" data-saving-form>
+            <input type="hidden" name="week" value="{{ week_start.isoformat() }}" />
+            <label>Training for<input class="fld text" type="text" name="summary" maxlength="300" required value="{{ goal.summary }}" /></label>
+            <label>Part of something bigger<input class="fld text" type="text" name="bigger" maxlength="300" value="{{ goal.bigger or '' }}" /></label>
+            <label>Until<input class="fld" type="date" name="ends_on" min="{{ goal.min_date }}" value="{{ goal.ends_on.isoformat() if goal.ends_on and goal.state != 'ended' else '' }}" /></label>
+            <button type="submit" class="p-btn p-btn-primary">Save</button>
+          </form>
+        </details>
+      {% endif %}
+    </section>
+
+    {# DS-21: week check and hard sets in one line; tap to open. #}
+    {% set prog = week_check.progression %}
+    {% set notes = week_check.conflicts|length + week_check.skipped|length
+        + (1 if prog.eased or prog.return_options else 0)
+        + (1 if prog.distance and prog.distance.level else 0)
+        + (1 if prog.balance and prog.balance.note else 0) %}
+    <details class="p-week-summary p-card">
+      <summary class="p-summary-line"><span><b>Week check</b> {{ 'all clear' if notes == 0 else notes ~ ' note' ~ ('s' if notes != 1 else '') }} · <b>Hard sets</b> {{ hard_sets.groups|length }} group{{ 's' if hard_sets.groups|length != 1 }}</span><span class="p-chev" aria-hidden="true">⌄</span></summary>
+      <div class="p-summary-body">
+        <div class="p-label">Week check</div>
+        {% if prog.eased %}
+        <div class="week-check-item"><span class="week-check-text">Eased to {{ prog.eased }}% after your break.</span>
+          <form method="post" action="{{ url_for('coach.undo_ease', week=week_start.isoformat()) }}" class="week-check-moves"><button type="submit" class="quiet-btn">Undo</button></form></div>
+        {% elif prog.return_options %}
+        <div class="week-check-item"><span class="week-check-text">Back after {{ prog.days_off }} days off. Ease into the rest of this week?</span>
+          <form method="post" action="{{ url_for('coach.ease_week', week=week_start.isoformat()) }}" class="week-check-moves">
+            <span class="week-check-meta">Planned volume to</span>
+            {% for o in prog.return_options %}<button type="submit" name="factor" value="{{ o.factor }}" class="quiet-btn">{{ o.percent }}%</button>{% endfor %}
+          </form>
+          <span class="week-check-meta">Or leave it as planned · RULE-PROG-04</span></div>
+        {% endif %}
+        {% if prog.distance and prog.distance.level %}
+        <div class="week-check-item"><span class="week-check-text">{{ 'A big jump in running distance' if prog.distance.level == 'big' else 'More running than usual' }}: {{ prog.distance.this_week }} this week, {{ prog.distance.pct }}% above your last {{ prog.baseline_weeks }} weeks' average of {{ prog.distance.baseline }}.</span><span class="week-check-meta">RULE-PROG-02</span></div>
+        {% endif %}
+        {% if prog.balance and prog.balance.note %}
+        <div class="week-check-item"><span class="week-check-text">{{ prog.balance.hard }} of {{ prog.balance.runs }} runs are hard; the research suggests about {{ prog.balance.suggested_hard }}, with the rest easy.</span><span class="week-check-meta">RULE-WEEK-01</span></div>
+        {% endif %}
+        {% for c in week_check.conflicts %}
+        <div class="week-check-item"><span class="week-check-text">{{ c.text }}</span><span class="week-check-meta">{{ c.sessions|join(' · ') }} · {{ c.rule }}</span></div>
+        {% else %}
+        <p class="p-muted">No spacing clashes this week.</p>
+        {% endfor %}
+        {% for s in week_check.skipped %}
+        <div class="week-check-item"><span class="week-check-text">{{ s.label }} skipped. Dropped, not made up.</span>
+          {% if s.options %}
+          <form method="post" action="{{ url_for('coach.reschedule_session', session_id=s.id) }}" class="week-check-moves">
+            <span class="week-check-meta">It fits on</span>
+            {% for day, label in s.options %}<button type="submit" name="day_index" value="{{ day }}" class="quiet-btn">{{ label }}</button>{% endfor %}
+          </form>
+          {% endif %}</div>
+        {% endfor %}
+
+        <div class="p-label p-gap">Hard sets {{ 'this week' if is_this_week else 'week ' ~ week_number }}</div>
+        {% for g in hard_sets.groups %}
+        <div class="p-hard-set"><span>{{ g.muscle_group|replace('_', ' ')|capitalize }}</span><span class="p-row-sub">{% if g.sessions %}{{ g.sessions }} session{{ 's' if g.sessions != 1 }}{% endif %}{% if g.range %} · {{ g.range }} range{% endif %}</span><b>{{ g.hard_sets }}</b></div>
+        {% else %}
+        <p class="p-muted">No sets logged this week.</p>
+        {% endfor %}
+        {% if hard_sets.unrated %}<p class="p-muted">{{ hard_sets.unrated }} set{{ 's' if hard_sets.unrated != 1 }} without reps in reserve, so not counted.</p>{% endif %}
+        {% call explain('RULE-REC-01, RULE-REC-02, RULE-REC-04, RULE-LOAD-02, RULE-LOAD-03, RULE-PROG-01, RULE-PROG-02, RULE-PROG-04, RULE-WEEK-01, RULE-WEEK-02, RULE-WEEK-03') %}
+        <p>At most {{ week_rules.cap }} hard runs, {{ week_rules.runs_h }} h apart; {{ week_rules.muscle_h }} h before a muscle group is trained hard again; no hard legs in the {{ week_rules.legs_h }} h before a hard run (expert opinion, low confidence). A done session is hard from what you did: a rating of {{ week_rules.srpe_hard }} or more, or {{ week_rules.z3_minutes }}+ minutes above an estimated threshold heart rate.</p>
+        <p>A set counts as hard with {{ hard_set_max_rir }} or fewer reps in reserve. {{ sets_improve_min }}+ hard sets per muscle a week grew the most in studies; about {{ sets_maintain_min }} keeps what you have.</p>
+        {% endcall %}
+      </div>
+    </details>
+
+    {% if coach.working %}
+    <button type="button" class="p-banner" data-working-banner data-pane="chat">
+      <span class="status-dot"></span><span class="p-row-main">Coach is working… the answer will appear in Chat.</span><span class="p-link">Open</span>
+    </button>
+    {% endif %}
+
+    {# DS-10 / DS-22: a change waits as a preview; the decision sits on the week. #}
+    {% if coach.pending %}
+    <section class="p-card p-proposal">
+      <div class="p-label p-accent">Preview · {{ coach.pending.changes|length }} change{{ 's' if coach.pending.changes|length != 1 }}</div>
+      <ul class="proposal-changes">{% for line in coach.pending.changes %}<li>{{ line }}</li>{% endfor %}</ul>
+      <div class="p-two">
+        <form method="post" action="{{ url_for('coach.discard_proposal', proposal_id=coach.pending.id) }}" data-live-form><button type="submit" class="p-btn p-btn-block">Discard</button></form>
+        <form method="post" action="{{ url_for('coach.accept_proposal', proposal_id=coach.pending.id) }}" data-live-form><button type="submit" class="p-btn p-btn-primary p-btn-block">Accept</button></form>
+      </div>
+    </section>
+    {% endif %}
+
+    {# DS-19: the days as a list, today in lime. #}
+    <div class="p-days">
+      {% for day in days %}
+      <section class="p-day{% if day.is_today %} today{% endif %}{% if day.is_past %} past{% endif %}" data-day="{{ day.index }}">
+        <div class="p-day-head"><span>{{ day.dow }}</span><b>{{ day.num }}</b></div>
+        <div class="p-day-list">
+          {% for s in day.sessions %}
+          <div class="p-sess-wrap">
+            <a class="p-sess{% if s.kind == 'rest' %} rest{% endif %}{% if s.ghost %} ghost-{{ s.ghost }}{% endif %}{% if s.status == 'done' %} done{% endif %}"
+               href="{{ url_for('coach.board_page', week=week_start.isoformat(), session=s.id) }}">
+              <span class="p-dot kind-{{ s.kind }}"></span>
+              <div class="p-row-main">
+                <div class="p-row-title">{{ 'Rest' if s.kind == 'rest' else s.focus }}</div>
+                {% if s.kind != 'rest' %}<div class="p-row-sub">{{ s.kind_label }}{% if s.summary %} · {{ s.summary }}{% endif %}{% if s.planned_effort %} · {{ s.planned_effort }}{% endif %}</div>{% endif %}
+              </div>
+              {% if s.kind != 'rest' %}<span class="p-tag st-{{ s.status }}">{{ status_labels[s.status] }}</span>{% endif %}
+            </a>
+            {% if s.matched %}<a class="p-matched" href="{{ s.matched.url }}">↳ {{ s.matched.label }}</a>{% endif %}
+            {% if s.suggestion %}
+            <div class="match-box">
+              <span class="match-prompt">{{ s.suggestion.prompt }}</span>
+              {% for c in s.suggestion.candidates %}
+              <form method="post" action="{{ url_for('coach.confirm_match', session_id=s.id) }}" class="match-option">
+                <input type="hidden" name="activity_id" value="{{ c.id }}" />
+                <span class="match-line">{{ c.label }}</span>
+                <button type="submit" class="match-confirm">{{ s.suggestion.action }}</button>
+              </form>
+              {% endfor %}
+            </div>
+            {% endif %}
+          </div>
+          {% endfor %}
+          {% for w in day.workouts %}
+          <a class="p-sess unplanned" href="{{ w.url }}"><span class="p-dot"></span><div class="p-row-main"><div class="p-row-title">{{ w.label }}</div><div class="p-row-sub">not planned</div></div><span class="p-tag">Workout</span></a>
+          {% endfor %}
+          {% for g in day.ghosts %}
+          <div class="p-sess ghost-add" aria-label="Proposed by the coach">
+            <span class="p-dot kind-{{ g.kind }}"></span>
+            <div class="p-row-main"><div class="p-row-title">{{ g.focus }}</div><div class="p-row-sub">{{ g.kind_label }}{% if g.summary %} · {{ g.summary }}{% endif %}{% if g.planned_effort %} · {{ g.planned_effort }}{% endif %}</div></div>
+            <span class="p-tag p-accent">Proposed</span>
+          </div>
+          {% endfor %}
+          {% if not day.sessions and not day.workouts and not day.ghosts %}<span class="p-row-sub p-empty-day">Nothing planned</span>{% endif %}
+        </div>
+      </section>
+      {% endfor %}
+    </div>
+
+    <details class="p-fold p-add">
+      <summary class="p-btn p-btn-block">+ Add a session</summary>
+      <form method="post" action="{{ url_for('coach.add_session') }}" class="p-form">
+        <input type="hidden" name="week_start" value="{{ week_start.isoformat() }}" />
+        <label>Day
+          <select class="fld" name="day_index">
+            {% for day in days %}<option value="{{ day.index }}"{% if day.is_today %} selected{% endif %}>{{ day.dow }} {{ day.num }}</option>{% endfor %}
+          </select>
+        </label>
+        <div class="p-template-list">
+          {% for key, focus in templates %}<button type="submit" name="template" value="{{ key }}" class="p-btn">{{ focus }}</button>{% endfor %}
+        </div>
+      </form>
+    </details>
+  </div>
+
+  {# ── Chat ─────────────────────────────────────────────────────────── #}
+  <aside class="p-pane-chat">
+    <div class="coach-panel-body">
+      {% if not provider_connected %}
+      <div class="coach-setup">
+        <div class="coach-setup-title">Coach not connected</div>
+        <p>Connect your own API key in Settings to ask questions and get proposals. The week and its sessions work without it.</p>
+        <a class="p-btn" href="{{ url_for('main.settings_page') }}">Open settings</a>
+      </div>
+      {% endif %}
+
+      {% if coach.thread %}
+      <div class="coach-thread">
+        {% for m in coach.thread %}
+        {% if m.week_label %}<span class="msg-note msg-week">{{ m.week_label }}</span>{% endif %}
+        <div class="msg user">{{ m.request }}</div>
+        {% if m.reply %}<div class="msg coach"><span class="who">COACH</span>
+          {%- if m.steps -%}
+          <details class="msg-steps"><summary>{{ m.steps|length }} step{{ 's' if m.steps|length != 1 }}</summary><ul>
+            {%- for step in m.steps %}<li>{{ step }}</li>{% endfor -%}
+          </ul></details>
+          {%- endif -%}
+          {{ m.reply }}</div>{% endif %}
+        {% if m.options %}
+        <div class="goal-options ask-options">
+          {% for option in m.options %}
+          <form method="post" action="{{ m.ask_url }}" data-live-form data-busy-label="Thinking…"><input type="hidden" name="message" value="{{ option }}" /><button type="submit" class="goal-option">{{ option }}</button></form>
+          {% endfor %}
+          <span class="goal-why">or type your own answer below</span>
+        </div>
+        {% endif %}
+        {% if m.note %}<div class="msg-note-row"><span class="msg-note">{{ m.note }}</span>
+          {%- if m.undo_id %}<form method="post" action="{{ url_for('coach.undo_proposal', proposal_id=m.undo_id) }}" data-live-form data-busy-label="…"><button type="submit" class="quiet-btn">Undo</button></form>{% endif -%}
+        </div>{% endif %}
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {% if coach.working %}
+      <div class="coach-thread">
+        <div class="msg user">{{ coach.working.request }}</div>
+        <div class="msg coach thinking" data-coach-working data-working-url="{{ url_for('coach.coach_working') }}"><span class="who">COACH</span>
+          <ol class="msg-live-plan"{% if not coach.working.plan %} hidden{% endif %}>{% for s in coach.working.plan %}<li{% if s.done %} class="done"{% endif %}>{{ s.text }}</li>{% endfor %}</ol>
+          <ul class="msg-live-steps"{% if not coach.working.steps %} hidden{% endif %}>{% for s in coach.working.steps %}<li>{{ s }}</li>{% endfor %}</ul>
+          <span>Coach is working… The answer will appear here.</span>
+        </div>
+      </div>
+      {% endif %}
+
+      {# DS-13: goal setup is the app asking, not the AI. #}
+      {% if goal.question %}
+      {% set q = goal.question %}
+      <div class="goal-setup" id="goal-setup" data-setup-question="{{ q.id }}">
+        <span class="who">SETUP{% if not q.required %} · optional{% endif %}</span>
+        <p class="goal-q">{{ q.text }}</p>
+        {% if q.why %}<p class="goal-why">{{ q.why }}</p>{% endif %}
+        {% macro hidden(question) %}<input type="hidden" name="question" value="{{ question }}" /><input type="hidden" name="week" value="{{ week_start.isoformat() }}" />{% endmacro %}
+        {% if q.kind == 'choice' %}
+        <div class="goal-options">
+          {% if q.id == 'want' and q.prefill %}
+          <form method="post" action="{{ url_for('coach.answer_goal_question') }}" data-live-form data-busy-label="…">{{ hidden(q.id) }}<input type="hidden" name="value" value="own" /><input type="hidden" name="text" value="{{ q.prefill }}" /><button type="submit" class="goal-option keep">Keep: “{{ q.prefill }}”</button></form>
+          {% endif %}
+          {% for value, label in q.options %}
+          <form method="post" action="{{ url_for('coach.answer_goal_question') }}" data-live-form data-busy-label="…">{{ hidden(q.id) }}<input type="hidden" name="value" value="{{ value }}" /><button type="submit" class="goal-option">{{ label }}</button></form>
+          {% endfor %}
+        </div>
+        {% if q.id == 'want' %}
+        <form method="post" action="{{ url_for('coach.answer_goal_question') }}" class="goal-typed" data-live-form data-busy-label="…">{{ hidden(q.id) }}<input type="hidden" name="value" value="own" />
+          <input class="fld text" type="text" name="text" maxlength="300" required placeholder="Or in your own words" aria-label="Your goal in your own words" /><button type="submit" class="quiet-btn">Save</button>
+        </form>
+        {% endif %}
+        {% else %}
+        <form method="post" action="{{ url_for('coach.answer_goal_question') }}" class="goal-typed" data-live-form data-busy-label="…">{{ hidden(q.id) }}
+          {% if q.kind == 'date' %}<input class="fld" type="date" name="value" min="{{ goal.min_date }}" required aria-label="Date" />
+          {% elif q.kind == 'text' %}<input class="fld text" type="text" name="value" maxlength="300" required aria-label="{{ q.text }}" />
+          {% elif q.kind == 'distance' %}<input class="fld" type="text" inputmode="decimal" name="value" required aria-label="Distance" /><span class="volume-unit">{{ goal.distance_unit }}</span>
+          {% elif q.kind == 'days' %}<label>Runs<input class="fld" type="number" name="runs" min="0" max="14" required value="{{ q.prefill.runs if q.prefill else '' }}" /></label><label>Gym days<input class="fld" type="number" name="gym" min="0" max="7" required value="{{ q.prefill.gym if q.prefill else '' }}" /></label>
+          {% elif q.kind == 'experience' %}<label>Running<input class="fld" type="number" name="years_running" min="0" max="80" /></label><label>Lifting<input class="fld" type="number" name="years_lifting" min="0" max="80" /></label>
+          {% endif %}
+          <button type="submit" class="quiet-btn">Save</button>
+        </form>
+        {% endif %}
+        <div class="goal-setup-foot">
+          {% if not q.required %}
+          <form method="post" action="{{ url_for('coach.answer_goal_question') }}" data-live-form data-busy-label="…">{{ hidden(q.id) }}<input type="hidden" name="skip" value="1" /><button type="submit" class="quiet-btn">Skip, add later</button></form>
+          <form method="post" action="{{ url_for('coach.close_goal_setup') }}" data-live-form data-busy-label="…"><input type="hidden" name="week" value="{{ week_start.isoformat() }}" /><button type="submit" class="quiet-btn">Finish later</button></form>
+          {% endif %}
+        </div>
+      </div>
+      {% elif goal.review %}
+      <div class="goal-setup" id="goal-setup">
+        <span class="who">SETUP</span>
+        <p class="goal-q">Here's what the coach will work from</p>
+        <dl class="goal-review">
+          <dt>Training for</dt><dd>{{ goal.summary }}{% if goal.bigger %}<br /><span class="goal-why">Part of: {{ goal.bigger }}</span>{% endif %}</dd>
+          <dt>How long</dt><dd>{% if goal.block %}{{ goal.block.weeks }} weeks, until {{ goal.ends_on.strftime('%b %d') }}{% else %}No end date{% endif %}</dd>
+          <dt>Your week</dt><dd>{% if goal.profile and (goal.profile.runs_per_week is not none or goal.profile.gym_days_per_week is not none) %}{{ goal.profile.runs_per_week or 0 }} runs · {{ goal.profile.gym_days_per_week or 0 }} gym days{% else %}Not set yet{% endif %}{% if goal.usual_run %} · usually {{ goal.usual_run }}{% endif %}</dd>
+          {% if goal.profile and goal.profile.avoid %}<dt>To avoid</dt><dd>{{ goal.profile.avoid }}</dd>{% endif %}
+        </dl>
+        <ul class="goal-notes">
+          <li>The coach only proposes. You accept or discard every change.</li>
+          <li>Away or short on time? Tell the coach when you ask.</li>
+          <li>Change your goal any time with Edit goal on the Week.</li>
+          {% if goal.skipped %}<li>Skipped answers can be added in Settings; the coach asks if it needs one.</li>{% endif %}
+        </ul>
+        <form method="post" action="{{ url_for('coach.close_goal_setup') }}" data-live-form data-busy-label="…"><input type="hidden" name="week" value="{{ week_start.isoformat() }}" /><button type="submit" class="p-btn p-btn-primary">Done</button></form>
+      </div>
+      {% endif %}
+    </div>
+
+    {% if provider_connected %}
+    <div class="coach-panel-foot p-composer-foot">
+      <form method="post" action="{{ url_for('coach.new_conversation') }}" class="new-chat" data-live-form data-busy-label="…">
+        <input type="hidden" name="week" value="{{ week_start.isoformat() }}" />
+        <button type="submit" class="p-iconbtn" title="New chat" aria-label="New chat">+</button>
+      </form>
+      <form method="post" action="{{ url_for('coach.ask_coach', week=week_start.isoformat()) }}" class="composer" data-live-form data-busy-label="">
+        <textarea name="message" rows="1" maxlength="1000" required placeholder="{{ 'The coach is working…' if coach.working else 'Ask your coach…' }}" aria-label="Message the coach"{% if coach.working %} disabled{% endif %}></textarea>
+        <button type="submit" class="composer-send" title="Send" aria-label="Send">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </button>
+      </form>
+    </div>
+    {% endif %}
+  </aside>
+
+  {# DS-20: a tapped session opens as a bottom sheet; closing goes back to the week. #}
+  {% if selected %}
+  <div class="p-sheet-wrap" data-session-sheet>
+    <a class="p-sheet-backdrop" href="{{ board_url }}" data-sheet-close aria-label="Close"></a>
+    <section class="p-sheet" role="dialog" aria-label="{{ selected.focus }}">
+      <div class="p-grab"></div>
+      <div class="p-sheet-head">
+        <div>
+          <h2 class="p-sheet-title">{{ 'Rest' if selected.kind == 'rest' else selected.focus }}</h2>
+          <div class="p-row-sub">{{ days[selected.day_index].dow }} {{ days[selected.day_index].num }} · {{ selected.kind_label }}{% if selected.summary %} · {{ selected.summary }}{% endif %}</div>
+        </div>
+        <a class="p-link" href="{{ board_url }}" data-sheet-close>Close</a>
+      </div>
+
+      {% if selected.kind != 'rest' %}
+      <form method="post" action="{{ url_for('coach.set_status', session_id=selected.id) }}" class="p-three">
+        {% for value, label in status_buttons %}
+        {# Tapping the active status again puts the session back to planned. #}
+        <button type="submit" name="status" value="{{ 'planned' if selected.status == value else value }}" class="p-btn{% if selected.status == value %} p-btn-primary{% endif %}">{{ label }}</button>
+        {% endfor %}
+      </form>
+      {% endif %}
+
+      <details class="p-sheet-line">
+        <summary>Move to another day <span class="p-chev">›</span></summary>
+        <form method="post" action="{{ url_for('coach.move_session', session_id=selected.id) }}" class="p-day-picks">
+          {% for day in days if day.index != selected.day_index %}
+          <button type="submit" name="day_index" value="{{ day.index }}" class="p-btn">{{ day.dow }} {{ day.num }}</button>
+          {% endfor %}
+        </form>
+      </details>
+
+      {% if selected.kind not in ('rest', 'mobility') %}
+      <details class="p-sheet-line">
+        <summary>Plan it easy or hard <span class="p-row-sub">{{ selected.planned_effort or 'not set' }}</span></summary>
+        <form method="post" action="{{ url_for('coach.set_planned_effort', session_id=selected.id) }}" class="p-three">
+          {% for value, label in [('', 'Not set'), ('easy', 'Easy'), ('hard', 'Hard')] %}
+          <button type="submit" name="effort" value="{{ value }}" class="p-btn{% if (selected.planned_effort or '') == value %} p-btn-primary{% endif %}">{{ label }}</button>
+          {% endfor %}
+        </form>
+        <p class="p-muted">Used for the week check until it's done; then what you did decides (RULE-LOAD-04).</p>
+      </details>
+      {% endif %}
+
+      {% if selected.exercises or selected.add_groups %}
+      <details class="p-sheet-line"{% if selected.kind == 'gym' %} open{% endif %}>
+        <summary>{{ 'Exercises' if selected.kind == 'gym' else 'Volume' }} <span class="p-chev">›</span></summary>
+        {% for item in selected.exercises %}
+        <div class="p-exercise">
+          <div class="p-row-main">
+            <div class="p-row-title">{{ item.name }}</div>
+            <div class="p-row-sub">{{ item.muscle|replace('_', ' ') }}{% if item.shape not in ('distance', 'duration') %} · {{ item.volume }}{% endif %}</div>
+          </div>
+          {% if item.shape == 'distance' %}
+          <form method="post" action="{{ url_for('coach.edit_volume', item_id=item.id) }}" class="volume-form">
+            <input class="volume-input wide" type="text" inputmode="decimal" name="distance" value="{{ item.form.distance }}" aria-label="Distance" />
+            <span class="volume-unit">{{ distance_unit }}</span><button type="submit" class="quiet-btn">Save</button>
+          </form>
+          {% elif item.shape == 'duration' %}
+          <form method="post" action="{{ url_for('coach.edit_volume', item_id=item.id) }}" class="volume-form">
+            <input class="volume-input wide" type="text" inputmode="decimal" name="minutes" value="{{ item.form.minutes }}" aria-label="Minutes" />
+            <span class="volume-unit">min</span><button type="submit" class="quiet-btn">Save</button>
+          </form>
+          {% endif %}
+          <div class="p-exercise-actions">
+            {% if selected.status == 'planned' and not item.locked and item.swap_groups %}
+            <form method="post" action="{{ url_for('coach.swap_item', item_id=item.id) }}" class="exercise-pick" data-saving-form>
+              <select name="exercise" required aria-label="Swap {{ item.name }}" onchange="this.form.requestSubmit()">
+                <option value="" selected disabled>Swap…</option>
+                {% for group in item.swap_groups %}<optgroup label="{{ group.label }}">{% for o in group.options %}<option value="{{ o.slug }}">{{ o.name }}{% if o.equipment != 'none' %} · {{ o.equipment|replace('_', ' ') }}{% endif %}</option>{% endfor %}</optgroup>{% endfor %}
+              </select>
+            </form>
+            {% endif %}
+            {% if not item.locked %}
+            <form method="post" action="{{ url_for('coach.delete_item', item_id=item.id) }}"><button type="submit" class="quiet-btn">Remove</button></form>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+        {% if selected.status == 'planned' and selected.add_groups %}
+        <form method="post" action="{{ url_for('coach.add_item', session_id=selected.id) }}" class="exercise-pick p-add-exercise" data-saving-form>
+          <select name="exercise" required aria-label="Add an exercise" onchange="this.form.requestSubmit()">
+            <option value="" selected disabled>+ Add an exercise…</option>
+            {% for group in selected.add_groups %}<optgroup label="{{ group.label }}">{% for o in group.options %}<option value="{{ o.slug }}">{{ o.name }}{% if o.equipment != 'none' %} · {{ o.equipment|replace('_', ' ') }}{% endif %}</option>{% endfor %}</optgroup>{% endfor %}
+          </select>
+        </form>
+        {% endif %}
+      </details>
+      {% endif %}
+
+      {% if selected.matched %}
+      <details class="p-sheet-line">
+        <summary>How hard was it? <span class="p-chev">›</span></summary>
+        <div class="p-effort">{{ effort_panel(selected.matched.effort, next=url_for('coach.board_page', week=week_start.isoformat(), session=selected.id)) }}</div>
+      </details>
+      {% endif %}
+
+      {% if selected.kind == 'gym' and selected.status in ('done', 'partial') %}
+      {# Set logging has no phone design yet (DS-11 layout, stacked); it stays optional. #}
+      <details class="p-sheet-line set-log-fold"{% if selected.log_open %} open{% endif %}>
+        <summary>Track sets and weight <span class="p-row-sub">optional</span></summary>
+        {% if selected.has_log %}
+        {% for item in selected.exercises if item.shape in ('sets_reps', 'sets_seconds') %}
+        <div class="p-set-exercise">
+          <div class="p-row-title">{{ item.name }} <span class="p-row-sub">planned {{ item.volume }}</span></div>
+          {% for s in item.logged %}
+          <div class="p-set-row">
+            <form method="post" action="{{ url_for('coach.edit_set', set_id=s.id) }}" class="p-set-form" data-saving-form>
+              <span class="p-row-sub">Set {{ s.set_number }}</span>
+              {% if item.log_kind == 'seconds' %}
+              <label>Sec<input class="volume-input" type="number" name="seconds" min="1" max="3600" value="{{ s.seconds }}" /></label>
+              {% else %}
+              <label>Reps<input class="volume-input" type="number" name="reps" min="0" max="100" value="{{ s.reps }}" /></label>
+              {% endif %}
+              <label>{{ weight_unit }}<input class="volume-input" type="text" inputmode="decimal" name="weight" value="{{ s.weight }}" placeholder="—" /></label>
+              <label>RIR<input class="volume-input" type="number" name="rir" min="0" max="10" value="{{ s.rir }}" placeholder="—" /></label>
+              {% if s.hard %}<span class="hard-tag" title="RULE-LOAD-03">Hard</span>{% endif %}
+              <button type="submit" class="quiet-btn">Save</button>
+            </form>
+            <form method="post" action="{{ url_for('coach.delete_set', set_id=s.id) }}" data-saving-form><button type="submit" class="quiet-btn">Remove</button></form>
+          </div>
+          {% endfor %}
+          <form method="post" action="{{ url_for('coach.add_set', item_id=item.id) }}" data-saving-form><button type="submit" class="quiet-btn">+ Add set</button></form>
+        </div>
+        {% endfor %}
+        {% else %}
+        <form method="post" action="{{ url_for('coach.start_set_log', session_id=selected.id) }}" data-saving-form><button type="submit" class="p-btn p-btn-block">Start from the plan</button></form>
+        {% endif %}
+      </details>
+      {% endif %}
+
+      <form method="post" action="{{ url_for('coach.delete_session', session_id=selected.id) }}">
+        <button type="submit" class="p-sheet-line p-danger">Remove from the week</button>
+      </form>
+    </section>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='coach.js') }}"></script>
+<script>
+  // DS-19: which pane shows is kept on <body>, outside what coach.js re-renders.
+  function setCoachPane(pane) {
+    document.body.dataset.pane = pane;
+    try { sessionStorage.setItem("coach-pane", pane); } catch (e) {}
+    if (pane === "chat") pinChatToEnd();
+  }
+  // The thread can still grow after the first scroll (text reflowing as the page
+  // settles), so it is pinned to the end again a moment later, unless you've
+  // scrolled up to read.
+  function pinChatToEnd() {
+    scrollThreadToEnd();
+    [250, 1000].forEach((ms) => setTimeout(() => {
+      const thread = document.querySelector(".coach-panel-body");
+      if (!thread || document.body.dataset.pane !== "chat") return;
+      if (thread.scrollHeight - thread.scrollTop - thread.clientHeight < 160) thread.scrollTop = thread.scrollHeight;
+    }, ms));
+  }
+  window.addEventListener("load", () => { if (document.body.dataset.pane === "chat") pinChatToEnd(); });
+  document.addEventListener("click", (event) => {
+    const target = event.target.closest("[data-pane]");
+    if (!target) return;
+    event.preventDefault();
+    setCoachPane(target.dataset.pane);
+  });
+  (function () {
+    let pane = "week";
+    try { pane = sessionStorage.getItem("coach-pane") || "week"; } catch (e) {}
+    if (location.hash === "#chat" || location.hash === "#goal-setup") pane = "chat";
+    if (new URLSearchParams(location.search).has("session")) pane = "week";
+    setCoachPane(pane);
+  })();
+  initLiveForms(); watchWorking();
+</script>
+{% endblock %}

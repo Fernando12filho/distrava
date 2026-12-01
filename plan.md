@@ -1,6 +1,6 @@
 # Plan — Distrava
 
-_Living document. Updated at the end of every piece of work. Last update: 2026-11-11._
+_Living document. Updated at the end of every piece of work. Last update: 2026-12-01._
 
 **See it visually:** open `docs/roadmap.html` in a browser. It is generated from
 this file (`python scripts/build_roadmap.py`), so the two never disagree.
@@ -46,6 +46,8 @@ your machine: no accounts, no subscriptions, no cloud.
 | The API key lives only in the OS keychain (macOS now, via the built-in `security` tool; `keyring` for other systems when the app is shared). With no keychain the coach stays off — the key is never saved anywhere else | [Y] 2026-10-21 |
 | Every AI call is recorded with its tokens and an estimated cost, and shown in Settings | [Y] 2026-10-21 |
 | Personal facts (sex, birth year) are set only by you. Your training profile (runs per week, gym days, split, goal, experience) can be set by you or created and changed by the AI coach — with your confirmation | [Y] 2026-10-20 |
+| Focus now: Distrava on your phone (M5) with what already works, iOS first; Android waits. The phone app runs the same Python code (Briefcase), no rewrite | [Y] 2026-12-01 |
+| Phone and desktop layouts are kept separate: same routes, data and coach, but the phone gets its own templates and CSS with its own positions and UI; desktop pages are not squeezed to fit | [Y] 2026-12-01 |
 
 ## 3. Roadmap
 
@@ -128,6 +130,17 @@ _Spec: `Distrava Coach — Use Cases, Decisions & Test Plan.md`. Resumed 2026-10
 | ⬜ | 10. Post-workout check-in + trainer export | RULE-CHECK-01/02; decision D8 · #31 |
 | ⬜ | 11. Exercise Q&A and fact check | answer + confidence + basis · #32 |
 | ⬜ | 12. Connect your own AI agent (MCP) | #33 |
+
+### M5 — On your phone
+_Distrava runs on your iPhone from the same Python code, with phone-made screens. iOS first; Android once iOS works._
+
+| Status | Feature | Notes |
+|---|---|---|
+| ✅ | Spike: the app runs inside an iPhone app | 2026-12-01, iOS simulator (iPhone 17): Briefcase packages `app/` unchanged; a small shell (`mobile/distrava`) starts Flask on the phone's own 127.0.0.1 and shows it in a web view. On a copy of your data the dashboard is up 2.3 s after launch; both run charts draw; the coach streams sentence by sentence. App 100 MB (Python 50, libraries 19, system modules 28, Distrava 0.9). Spike-only: a fake coach, and a start-page/probe option for checking without tapping · #46 |
+| 🔨 | Phone layouts, separate from desktop | Own templates and CSS for the phone, chosen when the phone app asks; first dashboard, activity, Coach (board as a day list, chat full screen), from a design mock first. 2026-12-01: clickable mockup `design_handoff_distrava/DISTRAVA Phone.mockup.html`, all 11 proposals approved (DS-14 … DS-24). Built so far: the phone shell (bottom tabs, large titles, no native title bar), Today, More, Activities (chips, rows by week) and a run (stats grid, one chart at a time, zones bar, splits, best efforts, effort); and Coach (Week / Chat switch, days as a list, a bottom sheet per session with status, move, easy/hard, exercises, effort and set logging, week check and hard sets in one line, full-screen chat with streaming, the Coach tab pulsing on every page while the coach works). Screens without a phone design (Import, Records, Settings) open inside the shell. Not on the phone yet: the run's route map; set logging works but has no phone design · #47 |
+| ⬜ | Runs on your own iPhone | Keychain bridge for your API key (iOS Keychain), import `export.zip` from the Files app or share sheet, install on your phone (free Apple ID: reinstall every 7 days; developer account: TestFlight) |
+| ⬜ | Read Apple Health directly | HealthKit bridge: new workouts appear without exporting; the conversion to the importer's shape is pure Python and tested with simulated records |
+| ⬜ | Android | Same code; needs Google's Android SDK licence accepted by you, then Health Connect for workouts |
 
 ## 4. Rules the app uses today, and where they come from
 
@@ -273,6 +286,9 @@ From the research file's open questions. Each is asked when its milestone starts
 | 2026-11-10 | Goal path designed with a clickable mockup (new user and existing user). Your calls: only the first question is required; "season" is hidden in setup; months with phases once research supports it, weeks until then; the coach always gets a small block (goal, profile, this week) and fetches history with its tools; injuries are one skippable question. Your memory diagram compared with the app: phases, revision checks and a change log are not built and became their own row. Tests written before any code: goal setup, goal routes, goal context and `get_goals`, `ask_user` (AC-17, AC-21, AC-22) |
 | 2026-11-10 | Built from those tests: goal setup on the Coach page (the app's questions, no AI), the goal strip with "Week 1 of 12", "Plan this week", `get_goals`, the goal sent with every request, and `ask_user` with option buttons. On a copy of your data: your Settings goal is offered to keep, your 2 runs and 4 gym days are prefilled, 12 weeks runs until Feb 01 |
 | 2026-11-11 | You reported the coach stopping when you change page. Your data showed it never stopped: every request saved its answer. The page didn't know a request was still running, so coming back showed nothing and "Plan this week" was still there; on 2026-11-10 at 13:42 a second plan started 5 seconds after the first and replaced it. Now the server knows a request is running: coming back shows "Coach is working" with its steps and the answer appears without a reload; a second request is refused until the first is done |
+| 2026-12-01 | Your calls: Distrava on your phone next, iOS first, by packaging the code we have (Briefcase), with phone layouts kept separate from desktop. Spike (#46) passed on the iOS simulator: the unchanged app runs inside an iPhone app, your data (a copy) opens in 2.3 s, charts draw and the coach streams. Found: building inside the iCloud-synced Desktop breaks Apple's code signing, so build output lives in `~/Developer/distrava-build` (the repo's `build` is a link to it). Android paused at Google's SDK licence, your call to accept later |
+| 2026-12-01 | Phone mockup approved (P1–P11 → DS-14 … DS-24). First slice built: the phone app asks for the phone layout and gets its own templates (`templates/phone/`, `phone.css`) while desktop pages stay exactly as they were; bottom tabs, large titles with the native bar hidden, Today (today's session first, then your goal, week, calendar, volume, latest) and More. Settings, Import and Records open inside the phone shell until they get their own design. Checked on the iOS simulator with a copy of your data |
+| 2026-12-01 | Phone layouts, rest of the approved mockup: Activities grouped by week (DS-17); a run with one chart at a time (DS-18); Coach with a Week / Chat switch, days as a list (DS-19), a bottom sheet for each session instead of drag and hover (DS-20), week check and hard sets folded into one line (DS-21), and a full-screen chat; while the coach works the Coach tab pulses on every page and the Week shows a banner (DS-22). The chat reuses the desktop's streaming code unchanged. All checked on the iOS simulator with a copy of your data |
 
 ## 8. Waiting on
 
@@ -292,5 +308,8 @@ From the research file's open questions. Each is asked when its milestone starts
 | ⏭ | Try the coach once with your key (Coach page → "Ask your coach…", e.g. "move Thursday's run to Saturday"); each request is one Opus call, recorded in Settings with its cost | you |
 | ⏭ | Run the topic H follow-up prompt (end of `research/PROMPT.md`), save it as `research/training-rules-H.md` | you |
 | ⬜ | Board columns (Projects kanban): the token has no `project` scope — run `gh auth refresh -s project` outside the jail, then I can move cards | you |
+| ✅ | Review the phone mockup (open `design_handoff_distrava/DISTRAVA Phone.mockup.html`): approve, change or drop P1–P11 | you — all approved 2026-12-01 |
+| ⬜ | Android, when we get there: accept Google's Android SDK licence (Briefcase asks on `briefcase create android`) | you |
+| ⬜ | Before the app goes on your own iPhone: free Apple ID (reinstall every 7 days) or the $99/year developer account (TestFlight)? | you |
 | ✅ | Issues #7 and #9: add them to this plan | you — added to M1 and M2 |
 | ✅ | Push branch `coach-board` — already merged into `main`, which is pushed | — |

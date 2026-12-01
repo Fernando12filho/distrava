@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}More{% endblock %}
+{% block phone_head %}<h1 class="p-title">More</h1>{% endblock %}
+
+{% block content %}
+{# DS-24: the screens the desktop sidebar lists after Coach. #}
+<div class="p-rows">
+  <a class="p-row" href="{{ url_for('main.import_page') }}">
+    <div class="p-row-main"><div class="p-row-title">Import</div><div class="p-row-sub">Apple Health export · GPX · CSV</div></div>
+    <span class="p-chev" aria-hidden="true">›</span>
+  </a>
+  <a class="p-row" href="{{ url_for('main.records_page') }}">
+    <div class="p-row-main"><div class="p-row-title">Records</div><div class="p-row-sub">Best efforts and PRs</div></div>
+    <span class="p-chev" aria-hidden="true">›</span>
+  </a>
+  <a class="p-row" href="{{ url_for('main.settings_page') }}">
+    <div class="p-row-main"><div class="p-row-title">Settings</div><div class="p-row-sub">Profile · heart rate · AI coach</div></div>
+    <span class="p-chev" aria-hidden="true">›</span>
+  </a>
+</div>
+<div class="p-foot"><span class="status-dot"></span>Local-only · nothing leaves this phone</div>
+{% endblock %}

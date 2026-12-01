@@ -22,6 +22,7 @@ from sqlalchemy import and_, func, or_
 from app import analytics, parser, training_rules
 from app.coach import assistant
 from app.coach import profile as training_profile
+from app.coach.week import week_start_for
 from app.models import Activity, ActivityStream, BestEffort, CoachSession, TrainingProfile, UserSettings
 
 bp = Blueprint("main", __name__)
@@ -101,9 +102,15 @@ def _activity_row(activity, units="metric"):
     dist_value, dist_unit = analytics.convert_distance(activity.distance_meters, units) if activity.distance_meters else (None, None)
     pace_seconds = _avg_pace_seconds(activity)
     pace_value, _pace_unit = analytics.convert_pace(pace_seconds, units) if pace_seconds is not None else (None, None)
+    local_day = activity.local_start_time.date()
     return {
         "id": activity.id,
         "date": activity.local_start_time.strftime("%b %d"),
+        # The phone list groups rows by week (DS-17).
+        "week_start": local_day - timedelta(days=local_day.weekday()),
+        "week_end": local_day + timedelta(days=6 - local_day.weekday()),
+        "day": activity.local_start_time.strftime("%a"),
+        "category": cat["category"],
         "type": cat["label"],
         "dot": cat["dot"],
         "dist": f"{dist_value:.1f} {dist_unit}" if dist_value is not None else "—",
@@ -205,6 +212,8 @@ def activity_list():
 
     return render_template(
         "activity_list.html",
+        this_week_start=week_start_for(date.today()),
+        last_week_start=week_start_for(date.today()) - timedelta(days=7),
         rows=rows,
         total=total,
         page=page,
@@ -594,6 +603,14 @@ def _record_entry(record):
     }
 
 
+# DS-24: the phone's fourth tab. The desktop sidebar already lists these screens.
+@bp.route("/more")
+def more_page():
+    if current_app.config.get("LAYOUT") != "phone":
+        return redirect(url_for("main.dashboard"))
+    return render_template("more.html")
+
+
 @bp.route("/records")
 def records_page():
     db = get_db()
@@ -785,12 +802,13 @@ def dashboard():
     weekly_distance_value, _unit = analytics.convert_distance(this_week_distance, units)
 
     # Imported here: app.coach.routes imports this module at load time.
-    from app.coach.routes import today_plan
+    from app.coach.routes import goal_strip, today_plan
 
     return render_template(
         "dashboard.html",
         today=today,
         today_sessions=today_plan(db, today, units),
+        goal=goal_strip(db, today),
         has_data=has_data,
         last_import=last_import,
         weekly_distance_value=weekly_distance_value,

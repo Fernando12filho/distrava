@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% from "_effort.html" import effort_panel %}
+{% block title %}{{ display_title }}{% endblock %}
+{% block phone_head %}
+  <a class="p-back" href="{{ url_for('main.activity_list') }}">‹ Activities</a>
+  <div class="p-eyebrow">{{ activity.local_start_time.strftime('%a · %b') }} {{ activity.local_start_time.day }} · {{ activity.local_start_time.strftime('%H:%M') }}{{ ' · ' ~ activity.source_device if activity.source_device }}</div>
+  <h1 class="p-title">{{ category.label if category.category != 'Other' else activity.activity_type }}</h1>
+{% endblock %}
+
+{% block content %}
+<div data-activity-id="{{ activity.id }}">
+
+{# DS-18: six stats in a 3×2 grid. #}
+<div class="p-stats">
+  <div data-stat="distance"><span class="p-label">Distance</span><b>{{ '%.2f'|format(dist_value) if dist_value is not none else '—' }}<small>{{ dist_unit }}</small></b></div>
+  <div data-stat="time"><span class="p-label">Time</span><b>{{ activity.duration_seconds | format_duration }}</b></div>
+  <div data-stat="pace"><span class="p-label">Pace</span><b>{{ (pace_value | format_pace) or '—' }}<small>/{{ pace_unit }}</small></b></div>
+  <div data-stat="avg-hr"><span class="p-label">Avg HR</span><b>{{ activity.avg_hr | round | int if activity.avg_hr is not none else '—' }}<small>bpm</small></b></div>
+  <div data-stat="max-hr"><span class="p-label">Max HR</span><b>{{ activity.max_hr | round | int if activity.max_hr is not none else '—' }}<small>bpm</small></b></div>
+  <div data-stat="elev"><span class="p-label">Elev gain</span><b>{{ elev_value | round | int if elev_value is not none else '—' }}<small>{{ elev_unit }}</small></b></div>
+</div>
+
+{% if is_pace_based %}
+{# DS-18: one chart at a time. All three are drawn; the switch only shows one. #}
+<h2 class="p-section">Charts</h2>
+<section class="p-card">
+  <div class="p-seg" role="tablist">
+    <button type="button" class="on" data-chart="pace" role="tab" aria-selected="true">Pace</button>
+    <button type="button" data-chart="hr" role="tab" aria-selected="false">Heart rate</button>
+    <button type="button" data-chart="elev" role="tab" aria-selected="false">Elevation</button>
+  </div>
+  <div class="p-chart" data-series="pace"><canvas id="paceChart"></canvas></div>
+  <div class="p-chart" data-series="hr" hidden>
+    {% if hr_detail %}<canvas id="hrChart"></canvas>{% else %}<p class="p-muted p-chart-empty">No second-by-second heart rate</p>{% endif %}
+  </div>
+  <div class="p-chart" data-series="elev" hidden><canvas id="elevChart"></canvas></div>
+</section>
+{% endif %}
+
+{% if hr_note %}<p class="p-muted">{{ hr_note }}</p>{% endif %}
+
+{% if hr_zones %}
+<h2 class="p-section">Heart rate zones <small>Time in zone</small></h2>
+<section class="p-card">
+  <div class="p-zones">{% for z in hr_zones %}<i style="width:{{ '%.2f'|format(z.pct) }}%; background:{{ z.color }}"></i>{% endfor %}</div>
+  <div class="p-zone-legend">
+    {% for z in hr_zones %}<span title="{{ z.name }} · {{ z.bpm_range }}"><i style="background:{{ z.color }}"></i>{{ z.name.split(' — ')[0] | replace('Zone ', 'Z') }} {{ '%.0f'|format(z.pct) }}%</span>{% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if is_pace_based and splits %}
+<h2 class="p-section">Splits <small>Per {{ split_unit_label }}</small></h2>
+<section class="p-card">
+  <table class="p-splits">
+    <thead><tr><th>{{ split_col_label }}</th><th></th><th>Pace</th><th>HR</th></tr></thead>
+    <tbody>
+      {% for s in splits %}
+      <tr>
+        <td>{{ loop.index }}</td>
+        <td><div class="p-split-bar{{ ' fastest' if s.is_fastest }}" style="width:{{ s.bar_pct }}%"></div></td>
+        <td>{{ s.pace_per_km_seconds | format_pace }}</td>
+        <td>{{ s.hr | round | int if s.hr is not none else '—' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+{% if is_pace_based and efforts %}
+<h2 class="p-section">Best efforts</h2>
+<div class="p-rows">
+  {% for e in efforts %}
+  <div class="p-row"><div class="p-row-main"><div class="p-row-title">{{ e.label }}</div>{% if e.is_pr %}<div class="p-row-sub p-accent">Season best</div>{% endif %}</div><span class="p-row-num">{{ e.value }}</span></div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<h2 class="p-section">Effort</h2>
+<section class="p-card p-effort">{{ effort_panel(effort) }}</section>
+
+<nav class="p-pager" aria-label="Other activities">
+  {% if newer %}<a class="p-btn" data-nav="newer" href="{{ url_for('main.activity_detail', activity_id=newer.id) }}">‹ Newer</a>{% else %}<span></span>{% endif %}
+  {% if older %}<a class="p-btn" data-nav="older" href="{{ url_for('main.activity_detail', activity_id=older.id) }}">Older ›</a>{% else %}<span></span>{% endif %}
+</nav>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if is_pace_based %}
+<script src="{{ url_for('static', filename='activity-charts.js') }}"></script>
+<script>
+  initActivityCharts("{{ url_for('main.activity_stream', activity_id=activity.id) }}", "{{ units }}", {{ hr_zones | tojson }}, {{ 'true' if hr_detail else 'false' }});
+  document.querySelectorAll("[data-chart]").forEach((button) => {
+    button.addEventListener("click", () => {
+      document.querySelectorAll("[data-chart]").forEach((b) => {
+        b.classList.toggle("on", b === button);
+        b.setAttribute("aria-selected", b === button ? "true" : "false");
+      });
+      document.querySelectorAll("[data-series]").forEach((pane) => {
+        pane.hidden = pane.dataset.series !== button.dataset.chart;
+      });
+    });
+  });
+</script>
+{% endif %}
+{% endblock %}

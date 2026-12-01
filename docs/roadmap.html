@@ -70,10 +70,10 @@
   <div class="top">
     <div>
       <div class="wordmark">D<span>I</span>STRAVA</div>
-      <h1>Roadmap · M1 → M2 → M3 → M4</h1>
+      <h1>Roadmap · M1 → M2 → M3 → M4 → M5</h1>
     </div>
     <div class="meta">
-      Updated 2026-11-11 · from plan.md
+      Updated 2026-12-01 · from plan.md
       <div class="legend"><span class="chip st-done">Done</span> <span class="chip st-in_progress">In progress</span> <span class="chip st-next">Next</span> <span class="chip st-todo">Not started</span> <span class="chip st-research">Needs research</span></div>
       <div class="legend"><span class="badge src-R">Research</span> <span class="badge src-Y">Your decision</span> <span class="badge src-S">Coach spec</span> <span class="badge src-A">Assumption</span></div>
     </div>
@@ -379,6 +379,42 @@
         </li>
       </ul>
     </section>
+    <section class="milestone">
+      <header>
+        <span class="mid">M5</span>
+        <h2>On your phone</h2>
+        <p class="summary">Distrava runs on your iPhone from the same Python code, with phone-made screens. iOS first; Android once iOS works.</p>
+        <div class="progress"><span style="width:20%"></span></div>
+        <span class="count">1 / 5 done</span>
+      </header>
+      <ul>
+        <li class="item st-done">
+          <span class="chip st-done">Done</span>
+          <span class="feature">Spike: the app runs inside an iPhone app</span>
+          <span class="notes">2026-12-01, iOS simulator (iPhone 17): Briefcase packages <code>app/</code> unchanged; a small shell (<code>mobile/distrava</code>) starts Flask on the phone&#x27;s own 127.0.0.1 and shows it in a web view. On a copy of your data the dashboard is up 2.3 s after launch; both run charts draw; the coach streams sentence by sentence. App 100 MB (Python 50, libraries 19, system modules 28, Distrava 0.9). Spike-only: a fake coach, and a start-page/probe option for checking without tapping · #46</span>
+        </li>
+        <li class="item st-in_progress">
+          <span class="chip st-in_progress">In progress</span>
+          <span class="feature">Phone layouts, separate from desktop</span>
+          <span class="notes">Own templates and CSS for the phone, chosen when the phone app asks; first dashboard, activity, Coach (board as a day list, chat full screen), from a design mock first. 2026-12-01: clickable mockup <code>design_handoff_distrava/DISTRAVA Phone.mockup.html</code>, all 11 proposals approved (DS-14 … DS-24). Built so far: the phone shell (bottom tabs, large titles, no native title bar), Today, More, Activities (chips, rows by week) and a run (stats grid, one chart at a time, zones bar, splits, best efforts, effort); and Coach (Week / Chat switch, days as a list, a bottom sheet per session with status, move, easy/hard, exercises, effort and set logging, week check and hard sets in one line, full-screen chat with streaming, the Coach tab pulsing on every page while the coach works). Screens without a phone design (Import, Records, Settings) open inside the shell. Not on the phone yet: the run&#x27;s route map; set logging works but has no phone design · #47</span>
+        </li>
+        <li class="item st-todo">
+          <span class="chip st-todo">Not started</span>
+          <span class="feature">Runs on your own iPhone</span>
+          <span class="notes">Keychain bridge for your API key (iOS Keychain), import <code>export.zip</code> from the Files app or share sheet, install on your phone (free Apple ID: reinstall every 7 days; developer account: TestFlight)</span>
+        </li>
+        <li class="item st-todo">
+          <span class="chip st-todo">Not started</span>
+          <span class="feature">Read Apple Health directly</span>
+          <span class="notes">HealthKit bridge: new workouts appear without exporting; the conversion to the importer&#x27;s shape is pure Python and tested with simulated records</span>
+        </li>
+        <li class="item st-todo">
+          <span class="chip st-todo">Not started</span>
+          <span class="feature">Android</span>
+          <span class="notes">Same code; needs Google&#x27;s Android SDK licence accepted by you, then Health Connect for workouts</span>
+        </li>
+      </ul>
+    </section>
   </div>
 
   <div class="panels">
@@ -399,6 +435,9 @@
         <tr><td><span class="chip st-next">Next</span></td><td>Try the coach once with your key (Coach page → &quot;Ask your coach…&quot;, e.g. &quot;move Thursday&#x27;s run to Saturday&quot;); each request is one Opus call, recorded in Settings with its cost</td><td class="muted">you</td></tr>
         <tr><td><span class="chip st-next">Next</span></td><td>Run the topic H follow-up prompt (end of <code>research/PROMPT.md</code>), save it as <code>research/training-rules-H.md</code></td><td class="muted">you</td></tr>
         <tr><td><span class="chip st-todo">Not started</span></td><td>Board columns (Projects kanban): the token has no <code>project</code> scope — run <code>gh auth refresh -s project</code> outside the jail, then I can move cards</td><td class="muted">you</td></tr>
+        <tr><td><span class="chip st-done">Done</span></td><td>Review the phone mockup (open <code>design_handoff_distrava/DISTRAVA Phone.mockup.html</code>): approve, change or drop P1–P11</td><td class="muted">you — all approved 2026-12-01</td></tr>
+        <tr><td><span class="chip st-todo">Not started</span></td><td>Android, when we get there: accept Google&#x27;s Android SDK licence (Briefcase asks on <code>briefcase create android</code>)</td><td class="muted">you</td></tr>
+        <tr><td><span class="chip st-todo">Not started</span></td><td>Before the app goes on your own iPhone: free Apple ID (reinstall every 7 days) or the $99/year developer account (TestFlight)?</td><td class="muted">you</td></tr>
         <tr><td><span class="chip st-done">Done</span></td><td>Issues #7 and #9: add them to this plan</td><td class="muted">you — added to M1 and M2</td></tr>
         <tr><td><span class="chip st-done">Done</span></td><td>Push branch <code>coach-board</code> — already merged into <code>main</code>, which is pushed</td><td class="muted">—</td></tr>
       </table>

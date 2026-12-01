@@ -1,0 +1,36 @@
+# Packaging for the phone apps (M5, #46). The desktop app still starts with
+# `python run.py`; this file only matters to Briefcase.
+[tool.briefcase]
+project_name = "Distrava"
+bundle = "org.distrava"
+version = "0.1.0"
+license = "LicenseRef-Proprietary"
+license-files = ["mobile/LICENSE"]
+author = "Distrava"
+author_email = "noreply@example.com"
+
+[tool.briefcase.app.distrava]
+formal_name = "Distrava"
+description = "Running and gym training, on your phone."
+# `app` is the same package the desktop runs; the shell only starts it.
+sources = ["app", "mobile/distrava"]
+requires = [
+    "Flask>=3.0",
+    "SQLAlchemy>=2.0",
+    "Jinja2>=3.1",
+    "defusedxml>=0.7",
+]
+
+[tool.briefcase.app.distrava.iOS]
+requires = ["toga-iOS~=0.5.0"]
+
+[tool.briefcase.app.distrava.android]
+requires = ["toga-android~=0.5.0"]
+base_theme = "Theme.MaterialComponents.Light.DarkActionBar"
+build_gradle_dependencies = [
+    "com.google.android.material:material:1.12.0",
+    "androidx.webkit:webkit:1.12.1",
+]
+
+[tool.briefcase.app.distrava.macOS]
+requires = ["toga-cocoa~=0.5.0", "std-nslog~=1.0.3"]

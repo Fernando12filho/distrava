@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Activities{% endblock %}
+{% block phone_head %}
+  <div class="p-eyebrow">{{ total }} workout{{ 's' if total != 1 }}</div>
+  <h1 class="p-title">Activities</h1>
+{% endblock %}
+
+{% block content %}
+{# DS-17: filter chips, then rows grouped by week; the main number sits on the right. #}
+<nav class="p-chips" aria-label="Filter by type">
+  {% for t in type_filters %}
+  <a class="p-chip{{ ' on' if t.active }}" href="{{ t.href }}"{% if t.active %} aria-current="true"{% endif %}>{{ t.label }}</a>
+  {% endfor %}
+</nav>
+
+{% set ns = namespace(week=None) %}
+{% for a in rows %}
+  {% if a.week_start != ns.week %}
+    {% if ns.week is not none %}</div>{% endif %}
+    {% set ns.week = a.week_start %}
+    <h2 class="p-group">
+      {{ 'This week · ' if a.week_start == this_week_start else 'Last week · ' if a.week_start == last_week_start else '' }}{{ a.week_start.strftime('%b') }} {{ a.week_start.day }} – {{ a.week_end.day if a.week_end.month == a.week_start.month else a.week_end.strftime('%b ') ~ a.week_end.day }}
+    </h2>
+    <div class="p-rows">
+  {% endif %}
+  <a class="p-row" href="{{ url_for('main.activity_detail', activity_id=a.id) }}">
+    <span class="p-dot" style="background:{{ a.dot }}"></span>
+    <div class="p-row-main">
+      <div class="p-row-title">{{ a.type }}</div>
+      <div class="p-row-sub">{{ a.day }} · {{ a.date }} · {{ a.dur }}{% if a.pace != '—' %} · {{ a.pace }}{% endif %}</div>
+    </div>
+    <span class="p-row-num">
+      {% if a.dist != '—' and a.category != 'Gym' %}{{ a.dist }}{% elif a.hr != '—' %}{{ a.hr }} bpm{% else %}{{ a.dur }}{% endif %}
+    </span>
+    <span class="p-chev" aria-hidden="true">›</span>
+  </a>
+  {% if loop.last %}</div>{% endif %}
+{% else %}
+  <p class="p-muted">No activities match this filter.</p>
+{% endfor %}
+
+{% if total_pages > 1 %}
+<nav class="p-pager" aria-label="Pages">
+  {% if page > 1 %}<a class="p-btn" href="{{ prev_href }}">Newer</a>{% else %}<span></span>{% endif %}
+  <span class="p-row-sub">{{ page }} / {{ total_pages }}</span>
+  {% if page < total_pages %}<a class="p-btn" href="{{ next_href }}">Older</a>{% else %}<span></span>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

@@ -17,6 +17,11 @@ Read it before starting work.
 ## Stack (locked — do not substitute)
 Flask, SQLAlchemy + SQLite, Jinja2 server templates (no frontend build step),
 Chart.js served from `/static`, PyWebView, defusedxml, pytest.
+Phones (M5): the same `app/` packaged with Briefcase (`pyproject.toml`); the
+shell in `mobile/distrava` uses Toga only to start Flask and show a web view.
+`app/` never imports Toga or Briefcase. Phone screens get their own templates
+and CSS, separate from desktop. Build output lives outside the iCloud-synced
+Desktop (`build` → `~/Developer/distrava-build`), or code signing fails.
 Dev-only tools (pytest, Playwright for `scripts/screenshots.py`) live in
 `requirements-dev.txt` and are never imported from `app/`;
 `tests/test_dev_only_deps.py` enforces it.
