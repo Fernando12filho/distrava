@@ -406,7 +406,7 @@
         <li class="item st-in_progress">
           <span class="chip st-in_progress">In progress</span>
           <span class="feature">MVP 1. On your iPhone through TestFlight, updates arrive by themselves</span>
-          <span class="notes">Apple Developer Program (you), a release script on the Mac: build number, archive, automatic signing with an App Store Connect API key, upload; internal testing, no App Review. 2026-12-01: <code>scripts/release_ios.py</code> and <code>docs/ios-release.md</code> ready; the app builds for a real iPhone (unsigned check, 94 MB); app ID now <code>io.github.fernando12filho.distrava</code>; MIT licence added. Waiting on your enrolment for the first upload · #51</span>
+          <span class="notes">Your existing developer team and TestFlight record, a release script on the Mac: build number, archive, automatic signing with your Xcode login (an App Store Connect API key optional), upload; internal testing, no App Review. 2026-12-01: <code>scripts/release_ios.py</code> and <code>docs/ios-release.md</code> ready; the app builds for a real iPhone (unsigned check, 94 MB); ships as version 2.0 of your existing app <code>com.fernandomelo.distrava</code> (HealthKit already set up); MIT licence added. First upload: you run the script outside ai-jail · #51</span>
         </li>
         <li class="item st-todo">
           <span class="chip st-todo">Not started</span>
@@ -463,7 +463,7 @@
         <tr><td><span class="chip st-done">Done</span></td><td>Review the phone mockup (open <code>design_handoff_distrava/DISTRAVA Phone.mockup.html</code>): approve, change or drop P1–P11</td><td class="muted">you — all approved 2026-12-01</td></tr>
         <tr><td><span class="chip st-todo">Not started</span></td><td>Android, when we get there: accept Google&#x27;s Android SDK licence (Briefcase asks on <code>briefcase create android</code>)</td><td class="muted">you</td></tr>
         <tr><td><span class="chip st-done">Done</span></td><td>Before the app goes on your own iPhone: free Apple ID or the $99/year developer account?</td><td class="muted">you — developer account, 2026-12-01</td></tr>
-        <tr><td><span class="chip st-next">Next</span></td><td>Enrol in the Apple Developer Program; then create an App Store Connect API key and the app record (steps in <code>docs/ios-release.md</code>)</td><td class="muted">you</td></tr>
+        <tr><td><span class="chip st-next">Next</span></td><td>First iPhone release: put your Team ID in <code>~/.zshrc</code>, check Xcode is signed in, run <code>scripts/release_ios.py</code> outside ai-jail (<code>docs/ios-release.md</code>)</td><td class="muted">you</td></tr>
         <tr><td><span class="chip st-done">Done</span></td><td>Issues #7 and #9: add them to this plan</td><td class="muted">you — added to M1 and M2</td></tr>
         <tr><td><span class="chip st-done">Done</span></td><td>Push branch <code>coach-board</code> — already merged into <code>main</code>, which is pushed</td><td class="muted">—</td></tr>
       </table>

@@ -1,49 +1,46 @@
 # Distrava on your iPhone: TestFlight setup and releases
 
-Builds reach your phone through TestFlight internal testing: no App Review,
+Builds reach the phone through TestFlight internal testing: no App Review,
 the TestFlight app installs each new build by itself, and a build lasts 90
-days. `scripts/release_ios.py` does the building, signing and uploading.
+days. `scripts/release_ios.py` builds, signs and uploads.
 
-## One-time setup (you)
+The app ships under the existing App Store Connect record
+`com.fernandomelo.distrava` (HealthKit and background delivery already set
+up), as version 2.0 so its builds sort after the earlier native 1.0.
 
-1. **Join the Apple Developer Program** at developer.apple.com/programs/enroll
-   (individual, $99/year). Approval can take up to 48 hours.
-2. **Note your Team ID**: developer.apple.com/account → Membership details.
-3. **Register the app ID**: developer.apple.com/account → Certificates,
-   Identifiers & Profiles → Identifiers → + → App IDs → App.
-   - Description: `Distrava`
-   - Bundle ID (explicit): `io.github.fernando12filho.distrava`
-   - Capabilities: tick **HealthKit** now (needed for MVP step 3; adding it
-     later also works).
-4. **Create the app record**: appstoreconnect.apple.com → Apps → + → New App.
-   - Platform iOS, name `Distrava` (if taken, e.g. `Distrava Training`; only
-     the store name, it changes nothing in the app), primary language,
-     bundle ID from step 3, SKU e.g. `distrava-ios`, full access.
-5. **Create an App Store Connect API key** (lets the script sign and upload
-   without your password): App Store Connect → Users and Access →
-   Integrations → App Store Connect API → Team Keys → +.
-   - Name `distrava-release`, access **Admin** (automatic signing creates
-     certificates and profiles, which needs it).
-   - Download the `.p8` file (only possible once) and move it to
-     `~/.appstoreconnect/private_keys/AuthKey_<KEY ID>.p8`.
-   - Note the **Key ID** and the **Issuer ID** shown above the list.
-6. **Settings on the Mac**, in `~/.zshrc` (never in the repo):
+## One-time setup
+
+1. **Xcode signed in** with the Apple account of the developer team:
+   Xcode → Settings → Accounts. The script signs and uploads with it.
+2. **Team ID in `~/.zshrc`** (never in the repo). It is on
+   developer.apple.com/account → Membership details:
 
    ```sh
    export DISTRAVA_TEAM_ID=XXXXXXXXXX
-   export ASC_KEY_ID=XXXXXXXXXX
-   export ASC_ISSUER_ID=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
    ```
 
-7. **On the iPhone**: install **TestFlight** from the App Store. After the
-   first upload, App Store Connect → your app → TestFlight → Internal Testing
-   → + group, add yourself; accept the invite on the phone. In TestFlight →
-   Distrava, turn on **Automatic Updates**.
+3. **On the iPhone**: TestFlight installed, you in the app's internal testing
+   group, and TestFlight → Distrava → **Automatic Updates** on.
+
+### Optional: an App Store Connect API key instead of the Xcode login
+
+Useful for running releases from somewhere without your Apple account (a CI
+machine). App Store Connect → Users and Access → Integrations → App Store
+Connect API → Team Keys → +, access **Admin** (automatic signing creates
+certificates and profiles). Download the `.p8` once to
+`~/.appstoreconnect/private_keys/AuthKey_<KEY ID>.p8`, then:
+
+```sh
+export ASC_KEY_ID=XXXXXXXXXX
+export ASC_ISSUER_ID=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+```
+
+Both or neither: with only one the script stops and says which is missing.
 
 ## Each release
 
-In a terminal **outside ai-jail** (Xcode needs the login keychain and the
-network), with everything committed:
+In a terminal **outside ai-jail** (Xcode needs the login keychain, your
+account and the network), with everything committed:
 
 ```sh
 cd ~/Desktop/Fernando/strava-copy
@@ -62,5 +59,4 @@ installs it.
   iCloud adds. The script makes the link if it's missing.
 - The export-compliance question is answered in the app's Info.plist
   (`ITSAppUsesNonExemptEncryption = false`: only standard HTTPS).
-- The key file, Team ID and Issuer ID stay on your Mac; nothing secret is
-  committed.
+- Team ID and any key stay on your Mac; nothing secret is committed.

@@ -24,6 +24,9 @@ and CSS, separate from desktop. Build output lives outside the iCloud-synced
 Desktop (`build` → `~/Developer/distrava-build`), or code signing fails.
 iPhone releases go to TestFlight with `scripts/release_ios.py`, run by the owner
 outside ai-jail; setup and secrets are in `docs/ios-release.md` (never the repo).
+The phone app ships as version 2.x of the native project's App Store Connect
+record (`com.fernandomelo.distrava`, decided 2026-12-01); that project's code
+is still separate and untouched.
 The repo is public and MIT-licensed: keep personal data out of committed files.
 Dev-only tools (pytest, Playwright for `scripts/screenshots.py`) live in
 `requirements-dev.txt` and are never imported from `app/`;

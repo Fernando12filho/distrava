@@ -21,7 +21,7 @@ XCODE_DIR = ROOT / "build" / "distrava" / "ios" / "xcode"
 PROJECT = XCODE_DIR / "Distrava.xcodeproj"
 INFO_PLIST = XCODE_DIR / "Distrava" / "Distrava-Info.plist"
 OUT = ROOT / "build" / "release"
-REQUIRED = ("DISTRAVA_TEAM_ID", "ASC_KEY_ID", "ASC_ISSUER_ID")
+KEY_SETTINGS = ("ASC_KEY_ID", "ASC_ISSUER_ID")
 DOCS = "docs/ios-release.md"
 
 
@@ -30,9 +30,15 @@ class ReleaseError(Exception):
 
 
 def settings_from(env, home):
-    missing = [name for name in REQUIRED if not env.get(name)]
+    if not env.get("DISTRAVA_TEAM_ID"):
+        raise ReleaseError(f"missing setting: DISTRAVA_TEAM_ID (see {DOCS})")
+    key_settings = [name for name in KEY_SETTINGS if env.get(name)]
+    if not key_settings:
+        # No API key: Xcode signs and uploads with the account you're logged into.
+        return {"team_id": env["DISTRAVA_TEAM_ID"], "key_id": None}
+    missing = [name for name in KEY_SETTINGS if not env.get(name)]
     if missing:
-        raise ReleaseError(f"missing settings: {', '.join(missing)} (see {DOCS})")
+        raise ReleaseError(f"an API key needs all of its settings; missing: {', '.join(missing)} (see {DOCS})")
     key_id = env["ASC_KEY_ID"]
     # Xcode's own default place for App Store Connect keys.
     key_path = Path(env.get("ASC_KEY_PATH") or home / ".appstoreconnect" / "private_keys" / f"AuthKey_{key_id}.p8")
@@ -61,6 +67,8 @@ def export_options_plist(team_id):
 
 
 def _auth(settings):
+    if settings["key_id"] is None:
+        return ["-allowProvisioningUpdates"]
     return [
         "-allowProvisioningUpdates",
         "-authenticationKeyPath", str(settings["key_path"]),

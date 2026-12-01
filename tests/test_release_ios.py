@@ -33,13 +33,28 @@ def test_settings_come_from_the_environment_and_the_key_from_its_usual_folder(tm
     assert settings["key_path"] == tmp_path / ".appstoreconnect" / "private_keys" / "AuthKey_KEY123ABCD.p8"
 
 
-def test_missing_settings_are_named_with_where_to_read_more(tmp_path):
-    with pytest.raises(release_ios.ReleaseError) as error:
-        release_ios.settings_from({"ASC_KEY_ID": "KEY123ABCD"}, home=tmp_path)
+def test_without_a_key_xcode_signs_with_your_logged_in_account(tmp_path):
+    settings = release_ios.settings_from({"DISTRAVA_TEAM_ID": "ABCDE12345"}, home=tmp_path)
+    archive, upload = release_ios.xcode_commands(settings, Path("/p/D.xcodeproj"), Path("/b/D.xcarchive"), Path("/b/o.plist"), Path("/b/e"))
 
-    message = str(error.value)
-    assert "DISTRAVA_TEAM_ID" in message and "ASC_ISSUER_ID" in message
-    assert "docs/ios-release.md" in message
+    for command in (archive, upload):
+        assert "-allowProvisioningUpdates" in command
+        assert not any(arg.startswith("-authenticationKey") for arg in command)
+
+
+def test_the_team_is_always_needed(tmp_path):
+    with pytest.raises(release_ios.ReleaseError) as error:
+        release_ios.settings_from({}, home=tmp_path)
+
+    assert "DISTRAVA_TEAM_ID" in str(error.value)
+    assert "docs/ios-release.md" in str(error.value)
+
+
+def test_a_half_set_api_key_is_named(tmp_path):
+    with pytest.raises(release_ios.ReleaseError) as error:
+        release_ios.settings_from({"DISTRAVA_TEAM_ID": "ABCDE12345", "ASC_KEY_ID": "KEY123ABCD"}, home=tmp_path)
+
+    assert "ASC_ISSUER_ID" in str(error.value)
 
 
 def test_a_missing_key_file_is_reported(tmp_path):
