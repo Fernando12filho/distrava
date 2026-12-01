@@ -160,6 +160,16 @@ def test_more_is_phone_only(client):
     assert response.headers["Location"].endswith("/dashboard")
 
 
+def test_settings_on_the_phone_names_the_ios_keychain(phone, client):
+    phone_html = phone.get("/settings").get_data(as_text=True)
+    desktop_html = client.get("/settings").get_data(as_text=True)
+
+    assert "iOS Keychain" in phone_html
+    assert "macOS keychain" not in phone_html
+    assert "leaves this machine" not in phone_html
+    assert "macOS keychain" in desktop_html
+
+
 def test_phone_numbers_have_at_most_two_decimals(phone, has_data):
     html = phone.get("/dashboard").get_data(as_text=True)
 

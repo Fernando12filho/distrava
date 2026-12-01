@@ -19,6 +19,8 @@ requires = [
     "SQLAlchemy>=2.0",
     "Jinja2>=3.1",
     "defusedxml>=0.7",
+    # Trusted certificates for the coach's HTTPS call: Python on iOS has none.
+    "certifi",
 ]
 
 [tool.briefcase.app.distrava.iOS]
