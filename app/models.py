@@ -134,6 +134,12 @@ class TrainingProfile(Base):
     goal = Column(Text, nullable=True)
     years_running = Column(Integer, nullable=True)
     years_lifting = Column(Integer, nullable=True)
+    # What hurts or should be left out, in the user's words. The coach plans
+    # around it; it never turns into injury advice.
+    avoid = Column(Text, nullable=True)
+    # A starting distance for someone with no imported runs: planned volumes
+    # must come from the user, never from a default.
+    usual_run_meters = Column(Float, nullable=True)
 
 
 # Coach tables all carry the coach_ prefix: drop_coach_tables() relies on it to
@@ -339,11 +345,32 @@ class CoachProposal(Base):
     conversation_id = Column(Integer, ForeignKey("coach_conversations.id", ondelete="CASCADE"), nullable=True)
     # The coach's code-written steps (#43), kept so the thread can show them collapsed.
     steps = Column(JSON, nullable=True)
+    # AC-17: a question the coach asked ({"question", "options"}), and while it
+    # waits for the answer, everything needed to carry the same request on.
+    # No status of its own: SQLite can't widen the CHECK on existing databases.
+    question = Column(JSON, nullable=True)
+    resume = Column(JSON, nullable=True)
 
     conversation = relationship(
         "CoachConversation", backref=backref("proposals", cascade="all, delete-orphan", order_by="CoachProposal.id")
     )
     week = relationship("CoachWeek", backref=backref("proposals", cascade="all, delete-orphan", order_by="CoachProposal.id"))
+
+
+# What the user is training for (UC-17). The newest row that isn't replaced is
+# the goal; `answers` is the setup so far, so stopping anywhere loses nothing.
+class CoachGoal(Base):
+    __tablename__ = "coach_goals"
+
+    id = Column(Integer, primary_key=True)
+    created_at = Column(DateTime, default=_utc_now)
+    summary = Column(Text, nullable=False)
+    bigger = Column(Text, nullable=True)
+    starts_on = Column(Date, nullable=False)
+    ends_on = Column(Date, nullable=True)
+    answers = Column(JSON, nullable=False, default=dict)
+    setup_open = Column(Boolean, nullable=False, default=True)
+    replaced = Column(Boolean, nullable=False, default=False)
 
 
 class CoachNote(Base):

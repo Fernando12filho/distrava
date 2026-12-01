@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Distrava Phone</title>
+<!-- Clickable mockup, not app code: the phone layouts for M5 (#47). Separate from the
+     desktop pages by design; same tokens. Data is your week of Nov 9, 2026 (read from a
+     read-only copy); values marked "sample" in the notes were filled in for the mock. -->
+<style>
+  :root {
+    --bg:#0B0B0F; --bar:#0D0D12; --surface:#16161C; --surface-2:#1E1E26; --input:#101015; --border:#22222A; --strong:#33333D; --divider:#1C1C22;
+    --accent:#C4F82A; --text:#ECECEF; --text-2:#9C9CA6; --muted:#5E5E68; --faint:#3A3A42;
+    --run:#7FB2E8; --ride:#8FD1B0; --gym:#C9A46B;
+    --z1:#38BDF8; --z2:#4ADE80; --z3:#FDE047; --z4:#F97316; --z5:#E11D48;
+    --mono:'JetBrains Mono',ui-monospace,Menlo,monospace; --sans:Inter,system-ui,-apple-system,sans-serif;
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:#060608; color:var(--text); font:15px/1.5 var(--sans); }
+  button { font:inherit; color:inherit; cursor:pointer; background:none; border:none; padding:0; }
+  .num { font-family:var(--mono); font-variant-numeric:tabular-nums; }
+
+  /* Stage: phone on the left, proposals on the right. On a real phone the frame disappears. */
+  .stage { display:flex; gap:40px; justify-content:center; align-items:flex-start; padding:32px 24px; }
+  .phone { flex:none; width:422px; height:894px; border-radius:58px; padding:10px; background:#1a1a20; box-shadow:0 0 0 1px #2a2a32, 0 30px 80px rgba(0,0,0,.6); position:sticky; top:24px; }
+  .screen { position:relative; width:402px; height:874px; border-radius:48px; overflow:hidden; background:var(--bg); display:flex; flex-direction:column; }
+  .status { height:54px; flex:none; display:flex; align-items:center; justify-content:space-between; padding:6px 34px 0 44px; font-weight:600; font-size:16px; }
+  .status .island { width:124px; height:36px; border-radius:20px; background:#000; }
+  .status .icons { font-size:12px; letter-spacing:2px; }
+
+  .views { flex:1; position:relative; overflow:hidden; }
+  .view { position:absolute; inset:0; overflow-y:auto; padding:4px 16px 28px; display:none; scrollbar-width:none; }
+  .view::-webkit-scrollbar { display:none; }
+  .view.on { display:block; }
+
+  /* P2: large titles, eyebrow above */
+  .eyebrow { font:11px var(--mono); letter-spacing:.14em; color:var(--muted); text-transform:uppercase; }
+  .large { font-size:32px; font-weight:700; letter-spacing:-.025em; margin:2px 0 14px; line-height:1.15; }
+  .section { font-size:17px; font-weight:600; margin:22px 2px 10px; display:flex; justify-content:space-between; align-items:baseline; }
+  .section small { font:11px var(--mono); color:var(--muted); font-weight:400; letter-spacing:.06em; }
+
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px; }
+  .card + .card { margin-top:10px; }
+  .label { font:10px var(--mono); letter-spacing:.14em; color:var(--muted); text-transform:uppercase; }
+  .bar { height:4px; background:var(--surface-2); border-radius:4px; overflow:hidden; margin-top:10px; }
+  .bar i { display:block; height:100%; background:var(--accent); }
+  .btn { min-height:44px; border-radius:10px; padding:0 16px; border:1px solid var(--strong); font-size:15px; font-weight:500; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#0B0B0F; font-weight:600; }
+  .btn.block { width:100%; }
+  .link { color:var(--accent); font-size:14px; font-weight:500; min-height:44px; display:inline-flex; align-items:center; }
+  .dot { width:8px; height:8px; border-radius:50%; display:inline-block; flex:none; }
+  .dot.run { background:var(--run); } .dot.gym { background:var(--gym); } .dot.other { background:var(--muted); } .dot.rest { background:var(--faint); }
+
+  /* Today */
+  .goal-mini .value { font-weight:600; font-size:15px; margin-top:4px; }
+  .goal-mini .meta { display:flex; justify-content:space-between; font:12px var(--mono); color:var(--text-2); margin-top:8px; }
+  .today-card { border-color:rgba(196,248,42,.35); }
+  .today-card h3 { font-size:22px; margin:6px 0 2px; letter-spacing:-.02em; }
+  .today-card p { margin:0 0 14px; color:var(--text-2); font-size:14px; }
+  .today-card .row { display:flex; gap:8px; }
+  .today-card .row .btn { flex:1; }
+  .tiles { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px; }
+  .tiles .card + .card { margin-top:0; }
+  .tile .big { font:500 30px var(--mono); letter-spacing:-.02em; margin-top:8px; }
+  .tile .big small { font-size:13px; color:var(--muted); margin-left:3px; }
+  .tile .sub { font-size:12px; color:var(--text-2); margin-top:2px; }
+  .cal { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; margin-top:12px; }
+  .cal span { aspect-ratio:1; border-radius:6px; background:var(--surface-2); }
+  .cal span.l1 { background:#4d6118; } .cal span.l2 { background:#86a922; } .cal span.l3 { background:var(--accent); }
+  .cal span.today { outline:2px solid var(--accent); outline-offset:1px; }
+  .cal span.future { background:transparent; border:1px dashed var(--strong); }
+  .cal-head { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; font:10px var(--mono); color:var(--muted); text-align:center; margin-top:10px; }
+  .vol { display:flex; align-items:flex-end; gap:8px; height:110px; margin-top:14px; }
+  .vol div { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; gap:6px; }
+  .vol i { display:block; width:100%; border-radius:4px 4px 2px 2px; background:#3b4a14; }
+  .vol div.cur i { background:var(--accent); }
+  .vol b { font:10px var(--mono); color:var(--muted); font-weight:400; }
+
+  /* Activities */
+  .chips { display:flex; gap:8px; overflow-x:auto; margin:0 -16px 6px; padding:0 16px; scrollbar-width:none; }
+  .chip { flex:none; min-height:36px; padding:0 14px; border-radius:20px; border:1px solid var(--strong); font-size:14px; color:var(--text-2); }
+  .chip.on { background:var(--text); border-color:var(--text); color:#0B0B0F; font-weight:600; }
+  .group { font:11px var(--mono); letter-spacing:.12em; color:var(--muted); margin:18px 2px 8px; text-transform:uppercase; }
+  .rows { background:var(--surface); border:1px solid var(--border); border-radius:14px; overflow:hidden; }
+  .act { display:flex; align-items:center; gap:12px; padding:12px 14px; min-height:64px; width:100%; text-align:left; border-top:1px solid var(--divider); }
+  .act:first-child { border-top:none; }
+  .act .main { flex:1; min-width:0; }
+  .act .t { font-weight:600; font-size:15px; }
+  .act .s { font:12px var(--mono); color:var(--muted); margin-top:2px; }
+  .act .r { text-align:right; font:500 15px var(--mono); }
+  .act .r small { display:block; font-size:11px; color:var(--muted); font-weight:400; }
+  .chev { color:var(--faint); font-size:18px; }
+
+  /* Run */
+  .back { color:var(--accent); font-size:16px; min-height:44px; display:inline-flex; align-items:center; gap:4px; margin-left:-4px; }
+  .pill { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--strong); border-radius:20px; padding:3px 10px; font-size:13px; }
+  .stats { display:grid; grid-template-columns:1fr 1fr 1fr; gap:1px; background:var(--border); border:1px solid var(--border); border-radius:14px; overflow:hidden; margin-top:14px; }
+  .stats div { background:var(--surface); padding:12px; }
+  .stats b { display:block; font:500 20px var(--mono); margin-top:4px; letter-spacing:-.01em; }
+  .stats b small { font-size:11px; color:var(--muted); margin-left:2px; font-weight:400; }
+  .seg { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; background:var(--input); border:1px solid var(--border); border-radius:10px; padding:3px; gap:3px; }
+  .seg button { min-height:34px; border-radius:7px; font-size:13px; color:var(--text-2); font-weight:500; position:relative; }
+  .seg button.on { background:var(--surface-2); color:var(--text); }
+  .seg .work { position:absolute; top:7px; right:12px; width:7px; height:7px; border-radius:50%; background:var(--accent); box-shadow:0 0 8px rgba(196,248,42,.6); display:none; }
+  .seg .work.on { display:block; animation:pulse 1s infinite alternate; }
+  @keyframes pulse { to { opacity:.3; } }
+  .chart { margin-top:12px; }
+  .chart svg { display:block; width:100%; height:150px; }
+  .chart .axis { display:flex; justify-content:space-between; font:10px var(--mono); color:var(--muted); margin-top:4px; }
+  .chart [data-series] { display:none; } .chart [data-series].on { display:inline; }
+  .zones { display:flex; height:12px; border-radius:6px; overflow:hidden; margin-top:12px; }
+  .zone-legend { display:grid; grid-template-columns:repeat(5,1fr); font:11px var(--mono); color:var(--text-2); margin-top:8px; }
+  .zone-legend span::before { content:""; display:inline-block; width:7px; height:7px; border-radius:2px; margin-right:4px; background:var(--c); }
+  table.splits { width:100%; border-collapse:collapse; font:13px var(--mono); }
+  table.splits th { font:10px var(--mono); letter-spacing:.12em; color:var(--muted); text-align:left; font-weight:400; padding:0 0 8px; }
+  table.splits td { padding:7px 0; border-top:1px solid var(--divider); }
+  table.splits td:last-child, table.splits th:last-child { text-align:right; }
+  .spl { height:6px; border-radius:3px; background:var(--run); opacity:.7; }
+  .effort { display:grid; grid-template-columns:repeat(11,1fr); gap:4px; margin-top:12px; }
+  .effort button { min-height:44px; border-radius:8px; border:1px solid var(--border); font:13px var(--mono); color:var(--text-2); }
+  .effort button.on { background:var(--accent); color:#0B0B0F; border-color:var(--accent); font-weight:600; }
+
+  /* Coach */
+  #v-coach.on { display:flex; flex-direction:column; padding:0; overflow:hidden; }
+  .coach-head { padding:4px 16px 10px; flex:none; }
+  .coach-head .large { margin-bottom:10px; }
+  .pane { flex:1; overflow-y:auto; padding:0 16px 24px; scrollbar-width:none; }
+  .pane::-webkit-scrollbar { display:none; }
+  .weeknav { display:flex; align-items:center; justify-content:space-between; margin:4px 0 10px; }
+  .weeknav button { width:44px; height:44px; border-radius:10px; border:1px solid var(--border); color:var(--text-2); font-size:18px; }
+  .weeknav div { text-align:center; } .weeknav b { display:block; font:500 15px var(--mono); }
+  .summary { display:flex; align-items:center; gap:10px; width:100%; text-align:left; min-height:48px; }
+  .summary .grow { flex:1; font-size:14px; color:var(--text-2); }
+  .summary .grow b { color:var(--text); font-weight:600; }
+  .summary-body { display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--divider); font-size:13px; color:var(--text-2); }
+  .summary-body.on { display:block; }
+  .summary-body li { margin:4px 0; }
+  .banner { display:none; align-items:center; gap:10px; margin-top:10px; padding:12px 14px; border-radius:12px; background:rgba(196,248,42,.06); border:1px solid rgba(196,248,42,.25); font-size:14px; }
+  .banner.on { display:flex; }
+  .day { display:grid; grid-template-columns:52px 1fr; gap:10px; padding:12px 0; border-top:1px solid var(--divider); }
+  .day:first-of-type { border-top:none; }
+  .day .d { font:11px var(--mono); color:var(--muted); letter-spacing:.08em; padding-top:6px; }
+  .day .d b { display:block; font:500 22px var(--mono); color:var(--text); letter-spacing:-.02em; }
+  .day.today .d, .day.today .d b { color:var(--accent); }
+  .day .list { display:flex; flex-direction:column; gap:8px; }
+  .sess { display:flex; align-items:center; gap:10px; width:100%; text-align:left; min-height:52px; padding:10px 12px; border-radius:12px; border:1px solid var(--border); background:var(--surface); }
+  .day.today .sess { border-color:rgba(196,248,42,.35); }
+  .sess .main { flex:1; min-width:0; }
+  .sess .t { font-weight:600; font-size:15px; }
+  .sess .s { font:12px var(--mono); color:var(--muted); }
+  .sess .tag { font:10px var(--mono); letter-spacing:.1em; color:var(--text-2); border:1px solid var(--strong); border-radius:20px; padding:2px 8px; text-transform:uppercase; }
+  .sess.done { opacity:.6; } .sess.done .tag { color:var(--accent); border-color:rgba(196,248,42,.4); }
+  .sess.rest { background:transparent; border-style:dashed; } .sess.rest .t { color:var(--text-2); font-weight:500; }
+  .sess.unplanned { background:transparent; }
+  .sess.ghost { border:1px dashed rgba(196,248,42,.7); background:rgba(196,248,42,.04); }
+  .sess.ghost .tag { color:var(--accent); border-color:rgba(196,248,42,.5); }
+  .sess.leaving { opacity:.35; text-decoration:line-through; }
+  .add { font-size:13px; color:var(--muted); min-height:36px; text-align:left; }
+  .empty-day { font-size:13px; color:var(--muted); padding:14px 0; }
+
+  .thread { display:flex; flex-direction:column; gap:14px; padding-top:6px; }
+  .msg.you { align-self:flex-end; max-width:82%; background:var(--surface-2); border-radius:16px 16px 4px 16px; padding:10px 14px; }
+  .msg.coach .who { font:10px var(--mono); letter-spacing:.14em; color:var(--muted); display:block; margin-bottom:4px; }
+  .msg.coach p { margin:0; }
+  .todo { list-style:decimal; margin:8px 0 0; padding-left:20px; font-size:13px; color:var(--text-2); }
+  .todo li.done { text-decoration:line-through; color:var(--muted); }
+  .decision { margin-top:10px; border:1px solid rgba(196,248,42,.3); border-radius:12px; padding:12px; background:rgba(196,248,42,.04); }
+  .decision .label { color:var(--accent); }
+  .decision .what { font-weight:600; margin:4px 0 10px; }
+  .decision .row { display:flex; gap:8px; } .decision .row .btn { flex:1; }
+  .decision.settled .row { display:none; }
+  .decision .state { font:12px var(--mono); color:var(--text-2); display:none; }
+  .decision.settled .state { display:block; }
+  .suggest { display:flex; flex-wrap:wrap; gap:8px; margin-top:4px; }
+  .suggest .chip { color:var(--text); }
+  .composer { flex:none; display:flex; gap:8px; align-items:flex-end; padding:10px 16px 12px; border-top:1px solid var(--border); background:var(--bar); }
+  .composer .box { flex:1; min-height:44px; border-radius:22px; border:1px solid var(--strong); background:var(--input); padding:11px 16px; color:var(--muted); font-size:15px; }
+  .composer .send { width:44px; height:44px; border-radius:50%; background:var(--accent); color:#0B0B0F; font-weight:700; }
+
+  /* More */
+  .menu .act .t { font-weight:500; }
+  .foot { display:flex; gap:8px; align-items:center; font:11px var(--mono); color:var(--muted); margin:28px 4px 0; }
+  .foot .dot { background:var(--accent); box-shadow:0 0 8px rgba(196,248,42,.6); }
+
+  /* P1: tab bar */
+  .tabs { flex:none; height:84px; padding:6px 8px 26px; display:grid; grid-template-columns:repeat(4,1fr); border-top:1px solid var(--border); background:rgba(13,13,18,.96); }
+  .tabs button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font-size:10px; font-weight:500; color:var(--muted); position:relative; }
+  .tabs button svg { width:24px; height:24px; }
+  .tabs button.on { color:var(--accent); }
+  .tabs .badge { position:absolute; top:4px; left:calc(50% + 8px); width:8px; height:8px; border-radius:50%; background:var(--accent); display:none; }
+  .tabs .badge.on { display:block; animation:pulse 1s infinite alternate; }
+
+  /* P7: bottom sheet */
+  .sheet-wrap { position:absolute; inset:0; background:rgba(0,0,0,.5); display:none; align-items:flex-end; z-index:5; }
+  .sheet-wrap.on { display:flex; }
+  .sheet { width:100%; background:var(--surface); border-radius:20px 20px 0 0; border-top:1px solid var(--strong); padding:8px 16px 34px; }
+  .sheet .grab { width:36px; height:5px; border-radius:3px; background:var(--strong); margin:0 auto 12px; }
+  .sheet h3 { margin:0; font-size:20px; } .sheet .s { font:12px var(--mono); color:var(--muted); margin:2px 0 14px; }
+  .sheet .three { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:8px; }
+  .sheet .line { display:flex; align-items:center; justify-content:space-between; width:100%; min-height:50px; border-top:1px solid var(--divider); font-size:16px; }
+  .sheet .line.danger { color:#E0685A; }
+
+  /* Notes */
+  .notes { max-width:520px; color:var(--text-2); font-size:14px; }
+  .notes h1 { color:var(--text); font-size:22px; margin:0 0 4px; letter-spacing:-.01em; }
+  .notes .intro { margin:0 0 18px; }
+  .notes ol { padding:0; margin:0; list-style:none; counter-reset:p; }
+  .notes li { border:1px solid var(--border); background:var(--surface); border-radius:12px; padding:12px 14px; margin-bottom:8px; }
+  .notes li b { color:var(--text); }
+  .notes li .id { font:11px var(--mono); color:var(--accent); letter-spacing:.1em; margin-right:6px; }
+  .notes li button { color:var(--accent); font-size:13px; margin-top:4px; }
+  .notes h2 { color:var(--text); font-size:15px; margin:22px 0 6px; }
+  .notes ul { margin:0; padding-left:18px; }
+
+  @media (max-width:900px) {
+    .stage { flex-direction:column; align-items:center; }
+    .phone { position:static; }
+  }
+  /* Opened on a phone: the page is the phone. */
+  @media (max-width:520px) {
+    body { background:var(--bg); }
+    .stage { padding:0; gap:0; }
+    .phone { width:100vw; height:100dvh; border-radius:0; padding:0; box-shadow:none; background:none; }
+    .screen { width:100vw; height:100dvh; border-radius:0; }
+    .status { display:none; }
+    .notes { padding:24px 16px 48px; }
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+<div class="phone"><div class="screen">
+  <div class="status"><span class="num">9:41</span><span class="island"></span><span class="icons">●●● ▮</span></div>
+
+  <div class="views">
+
+    <!-- TODAY (dashboard) -->
+    <section class="view on" id="v-today">
+      <div class="eyebrow">Tuesday · Nov 10</div>
+      <div class="large">Today</div>
+
+      <div class="card today-card">
+        <div class="label">Planned today</div>
+        <h3><span class="dot gym"></span> Back &amp; Biceps</h3>
+        <p>Gym · from your coach week</p>
+        <div class="row">
+          <button class="btn primary" data-go="coach">Start session</button>
+          <button class="btn" data-go="coach">Open week</button>
+        </div>
+      </div>
+
+      <button class="card goal-mini" data-go="coach" style="display:block;width:100%;text-align:left;margin-top:10px">
+        <div class="label">Training for</div>
+        <div class="value">A half marathon every month, then 30 km</div>
+        <div class="bar"><i style="width:8.33%"></i></div>
+        <div class="meta"><span>Week 1 of 12</span><span>until Feb 01</span></div>
+      </button>
+
+      <div class="tiles">
+        <div class="card tile"><div class="label">Week · distance</div><div class="big">5.02<small>km</small></div><div class="sub">19.06 km last week</div></div>
+        <div class="card tile"><div class="label">Week · time</div><div class="big">1:11<small>h</small></div><div class="sub">2 workouts so far</div></div>
+      </div>
+
+      <div class="section">Training calendar <small>LAST 5 WEEKS</small></div>
+      <div class="card">
+        <div class="cal-head"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+        <div class="cal" id="cal"></div>
+      </div>
+
+      <div class="section">Weekly volume <small>RUNNING KM · SEP 14 → NOV 9</small></div>
+      <div class="card">
+        <div class="vol" id="vol"></div>
+      </div>
+
+      <div class="section">Latest <button class="link" data-go="activities" style="min-height:0">All</button></div>
+      <div class="rows">
+        <button class="act" data-go="run"><span class="dot run"></span><div class="main"><div class="t">Run</div><div class="s">Mon · Nov 9 · 38 min</div></div><div class="r">5.02<small>km</small></div><span class="chev">›</span></button>
+        <button class="act"><span class="dot gym"></span><div class="main"><div class="t">Strength</div><div class="s">Mon · Nov 9 · 33 min</div></div><div class="r">91<small>avg bpm</small></div><span class="chev">›</span></button>
+        <button class="act" data-go="run"><span class="dot run"></span><div class="main"><div class="t">Run</div><div class="s">Sun · Nov 8 · 48 min</div></div><div class="r">8.03<small>km</small></div><span class="chev">›</span></button>
+      </div>
+    </section>
+
+    <!-- ACTIVITIES -->
+    <section class="view" id="v-activities">
+      <div class="eyebrow">This year · 1,000+ workouts</div>
+      <div class="large">Activities</div>
+      <div class="chips" id="filters">
+        <button class="chip on" data-filter="all">All</button>
+        <button class="chip" data-filter="run">Runs</button>
+        <button class="chip" data-filter="gym">Gym</button>
+        <button class="chip" data-filter="other">Other</button>
+      </div>
+      <div id="act-list"></div>
+    </section>
+
+    <!-- RUN -->
+    <section class="view" id="v-run">
+      <button class="back" data-go="activities">‹ Activities</button>
+      <div class="eyebrow">Sun · Nov 8 · 10:45 · Apple Watch</div>
+      <div class="large" style="margin-bottom:8px">Long run</div>
+      <span class="pill"><span class="dot run"></span>Run</span>
+
+      <div class="stats">
+        <div><span class="label">Distance</span><b>8.03<small>km</small></b></div>
+        <div><span class="label">Time</span><b>48:00</b></div>
+        <div><span class="label">Pace</span><b>5:59<small>/km</small></b></div>
+        <div><span class="label">Avg HR</span><b>151<small>bpm</small></b></div>
+        <div><span class="label">Max HR</span><b>172<small>bpm</small></b></div>
+        <div><span class="label">Elev gain</span><b>42<small>m</small></b></div>
+      </div>
+
+      <div class="section">Charts</div>
+      <div class="card">
+        <div class="seg" id="chart-seg">
+          <button class="on" data-chart="pace">Pace</button>
+          <button data-chart="hr">Heart rate</button>
+          <button data-chart="elev">Elevation</button>
+        </div>
+        <div class="chart">
+          <svg viewBox="0 0 340 150" preserveAspectRatio="none">
+            <g stroke="#1C1C22"><line x1="0" y1="30" x2="340" y2="30"/><line x1="0" y1="75" x2="340" y2="75"/><line x1="0" y1="120" x2="340" y2="120"/></g>
+            <path data-series="pace" class="on" fill="none" stroke="#C4F82A" stroke-width="2" d="M0,80 C20,60 40,70 60,66 S100,74 120,70 S160,62 180,68 S220,80 240,76 S280,64 300,70 S330,58 340,54"/>
+            <path data-series="hr" fill="none" stroke="#F97316" stroke-width="2" d="M0,120 C20,90 40,70 60,64 S100,58 120,56 S160,52 180,50 S220,48 240,46 S280,40 300,38 S330,30 340,28"/>
+            <path data-series="elev" fill="#22222A" stroke="#9C9CA6" stroke-width="1.5" d="M0,110 C30,100 50,80 80,84 S130,96 160,92 S210,70 240,74 S300,96 340,90 L340,150 L0,150 Z"/>
+          </svg>
+          <div class="axis"><span>0 km</span><span>2</span><span>4</span><span>6</span><span>8.03</span></div>
+        </div>
+      </div>
+
+      <div class="section">Heart rate zones <small>TIME IN ZONE</small></div>
+      <div class="card">
+        <div class="zones"><i style="width:8%;background:var(--z1)"></i><i style="width:31%;background:var(--z2)"></i><i style="width:38%;background:var(--z3)"></i><i style="width:19%;background:var(--z4)"></i><i style="width:4%;background:var(--z5)"></i></div>
+        <div class="zone-legend"><span style="--c:var(--z1)">Z1 8%</span><span style="--c:var(--z2)">Z2 31%</span><span style="--c:var(--z3)">Z3 38%</span><span style="--c:var(--z4)">Z4 19%</span><span style="--c:var(--z5)">Z5 4%</span></div>
+      </div>
+
+      <div class="section">Splits <small>PER KM</small></div>
+      <div class="card">
+        <table class="splits"><thead><tr><th>KM</th><th style="width:45%"></th><th>PACE</th><th>HR</th></tr></thead><tbody id="splits"></tbody></table>
+      </div>
+
+      <div class="section">How hard was the whole session?</div>
+      <div class="card">
+        <div class="effort" id="effort"></div>
+        <div style="font-size:13px;color:var(--text-2);margin-top:10px">4 · moderate</div>
+      </div>
+    </section>
+
+    <!-- COACH -->
+    <section class="view" id="v-coach">
+      <div class="coach-head">
+        <div class="large">Coach</div>
+        <div class="seg" id="coach-seg">
+          <button class="on" data-pane="week">Week</button>
+          <button data-pane="chat">Chat<span class="work" id="seg-work"></span></button>
+        </div>
+      </div>
+
+      <div class="pane" id="pane-week">
+        <div class="weeknav">
+          <button aria-label="Previous week">‹</button>
+          <div><span class="eyebrow">This week</span><b>Nov 9 – 15</b></div>
+          <button aria-label="Next week">›</button>
+        </div>
+
+        <div class="card goal-mini">
+          <div class="label">Training for</div>
+          <div class="value">A half marathon every month, then 30 km</div>
+          <div class="bar"><i style="width:8.33%"></i></div>
+          <div class="meta"><span>Week 1 of 12</span><span>until Feb 01</span></div>
+        </div>
+
+        <div class="card" style="padding:4px 16px 12px">
+          <button class="summary" id="summary"><div class="grow"><b>Week check</b> all clear · <b>Hard sets</b> 2 groups</div><span class="chev">⌄</span></button>
+          <div class="summary-body" id="summary-body">
+            <div class="label">Week check</div>
+            <ul><li>No clashes: hard legs Friday, next hard run not before Sunday.</li></ul>
+            <div class="label" style="margin-top:10px">Hard sets this week</div>
+            <ul><li>Chest 9 · 1 session · maintenance range</li><li>Triceps 6 · 1 session · maintenance range</li></ul>
+          </div>
+        </div>
+
+        <div class="banner" id="banner"><span class="dot" style="background:var(--accent)"></span><div style="flex:1">Coach is working… the answer will appear in Chat.</div><button class="link" data-pane="chat" style="min-height:0">Open</button></div>
+
+        <div id="days" style="margin-top:6px"></div>
+      </div>
+
+      <div class="pane" id="pane-chat" style="display:none">
+        <div class="thread" id="thread">
+          <div class="msg you">How did last week go?</div>
+          <div class="msg coach"><span class="who">COACH</span><p>Three runs for 19.06 km, the longest 8.03 km on Sunday, plus two gym sessions. You rated Sunday's run 4, moderate. Nothing clashed.</p></div>
+          <div class="suggest" id="suggest">
+            <button class="chip" data-ask="move">Move Sunday's long run to Saturday</button>
+            <button class="chip" data-ask="none">Plan next week</button>
+          </div>
+        </div>
+      </div>
+      <div class="composer" id="composer" style="display:none"><div class="box">Ask your coach…</div><button class="send" aria-label="Send">↑</button></div>
+    </section>
+
+    <!-- MORE -->
+    <section class="view" id="v-more">
+      <div class="large" style="margin-top:22px">More</div>
+      <div class="rows menu">
+        <button class="act"><div class="main"><div class="t">Import</div><div class="s">Apple Health export · GPX · CSV</div></div><span class="chev">›</span></button>
+        <button class="act"><div class="main"><div class="t">Records</div><div class="s">Best efforts and PRs</div></div><span class="chev">›</span></button>
+        <button class="act"><div class="main"><div class="t">Settings</div><div class="s">Profile · heart rate · AI coach</div></div><span class="chev">›</span></button>
+      </div>
+      <div class="foot"><span class="dot"></span>Local-only · nothing leaves this phone</div>
+    </section>
+
+  </div>
+
+  <nav class="tabs" id="tabs">
+    <button class="on" data-go="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>Today</button>
+    <button data-go="activities"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Activities</button>
+    <button data-go="coach"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Coach<span class="badge" id="tab-badge"></span></button>
+    <button data-go="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>More</button>
+  </nav>
+
+  <div class="sheet-wrap" id="sheet"><div class="sheet">
+    <div class="grab"></div>
+    <h3 id="sheet-title">Back &amp; Biceps</h3>
+    <div class="s" id="sheet-sub">Tue · Nov 10 · gym · planned</div>
+    <div class="three"><button class="btn primary" data-mark="done">Done</button><button class="btn" data-mark="partial">Partial</button><button class="btn" data-mark="skipped">Skip</button></div>
+    <button class="line">Move to another day <span class="chev">›</span></button>
+    <button class="line" id="sheet-swap">Swap or add an exercise <span class="chev">›</span></button>
+    <button class="line">Plan it easy or hard <span class="chev">›</span></button>
+    <button class="line danger">Remove from the week</button>
+  </div></div>
+</div></div>
+
+<aside class="notes">
+  <h1>Phone layouts: proposals</h1>
+  <p class="intro">Tap through the phone. Each proposal has a number: approve, change or drop it by number (e.g. "ok P1–P5, change P6"). Approved ones become DS entries in the Design System file. Desktop pages stay as they are.</p>
+  <ol>
+    <li><span class="id">P1</span><b>Bottom tabs replace the sidebar:</b> Today · Activities · Coach · More. Phone convention wins over the desktop handoff, as decided for iOS before. <br><button data-go="today">Show</button></li>
+    <li><span class="id">P2</span><b>Large page titles</b> with a small mono eyebrow above (date, range). The native "Distrava" bar at the top is hidden, so pages use the full height.</li>
+    <li><span class="id">P3</span><b>Today = the dashboard, led by today's session</b> with "Start session", then the goal and its progress, this week's distance and time, calendar, weekly volume and the latest workouts. The streak count is left out. <br><button data-go="today">Show</button></li>
+    <li><span class="id">P4</span><b>Activities: filter chips and rows grouped by week</b>, each row shows the main number on the right (km for runs, average HR for gym). <br><button data-go="activities">Show</button></li>
+    <li><span class="id">P5</span><b>A run: stats in a 3×2 grid, one chart at a time</b> (Pace / Heart rate / Elevation switch), zones as one stacked bar, splits as a compact table, the effort question at the end. <br><button data-go="run">Show</button></li>
+    <li><span class="id">P6</span><b>Coach: a Week / Chat switch at the top.</b> The week is a vertical list of days, today in lime, not seven columns. Workouts you did without a plan still show on their day. <br><button data-go="coach" data-pane="week">Show</button></li>
+    <li><span class="id">P7</span><b>Tap a session → a bottom sheet</b> with Done / Partial / Skip, move, swap an exercise, easy or hard, remove. Replaces the desktop's hover buttons and drag. <br><button data-go="coach" data-pane="week" data-open="tue">Show</button></li>
+    <li><span class="id">P8</span><b>Week check and hard sets fold into one line</b> under the goal; tap to open.</li>
+    <li><span class="id">P9</span><b>Chat is full screen.</b> While the coach works, a pulsing dot on "Chat" and on the Coach tab, and a banner on Week, so leaving never hides it. A change arrives as a preview: dashed on the week, Accept or Undo in the chat. Try "Move Sunday's long run to Saturday". <br><button data-go="coach" data-pane="chat">Show</button></li>
+    <li><span class="id">P10</span><b>Touch first:</b> buttons, rows and sessions at least 44 px tall (filter chips and switches a little smaller, as on iOS), same colours, Inter and JetBrains Mono, numbers at most 2 decimals, HR zones in the five hues.</li>
+    <li><span class="id">P11</span><b>More:</b> Import, Records, Settings; footer reads "nothing leaves this phone". <br><button data-go="more">Show</button></li>
+  </ol>
+  <h2>Data in this mock</h2>
+  <ul>
+    <li>Your real week of Nov 9 (sessions, the Monday run and gym), recent workouts, weekly running km and your goal.</li>
+    <li>Sample values: the long run's max HR, elevation, zones, splits and chart shapes; volumes on planned runs (6 km, 12 km).</li>
+  </ul>
+  <h2>Not in this mock yet</h2>
+  <ul>
+    <li>Logging a gym session (sets), goal setup, Import, Records and Settings pages: after these screens are agreed.</li>
+  </ul>
+</aside>
+</div>
+
+<script>
+  // Navigation
+  const tabs = document.querySelectorAll('#tabs button');
+  function show(id) {
+    document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + id));
+    const tab = id === 'run' ? 'activities' : id;
+    tabs.forEach(b => b.classList.toggle('on', b.dataset.go === tab));
+    const v = document.getElementById('v-' + id); if (v) v.scrollTop = 0;
+  }
+  function pane(name) {
+    document.querySelectorAll('#coach-seg button').forEach(b => b.classList.toggle('on', b.dataset.pane === name));
+    document.getElementById('pane-week').style.display = name === 'week' ? '' : 'none';
+    document.getElementById('pane-chat').style.display = name === 'chat' ? '' : 'none';
+    document.getElementById('composer').style.display = name === 'chat' ? '' : 'none';
+    if (name === 'chat') { const p = document.getElementById('pane-chat'); p.scrollTop = p.scrollHeight; }
+  }
+
+  // Calendar: 5 weeks Oct 12 – Nov 15; levels from your session ratings, 1 when unrated
+  const active = { '10-12':1,'10-14':1,'10-15':1,'10-16':2,'10-17':3,'10-19':1,'10-20':1,'10-21':1,'10-22':1,'10-23':1,'10-25':1,'10-26':1,'10-28':1,'10-29':1,'10-31':1,'11-01':1,'11-02':1,'11-03':1,'11-04':1,'11-06':1,'11-07':1,'11-08':2,'11-09':1 };
+  const cal = document.getElementById('cal');
+  for (let i = 0; i < 35; i++) {
+    const d = new Date(2026, 9, 12 + i);
+    const key = String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const s = document.createElement('span');
+    if (key === '11-10') s.className = 'today';
+    else if (d > new Date(2026, 10, 10)) s.className = 'future';
+    else if (active[key]) s.className = 'l' + active[key];
+    cal.appendChild(s);
+  }
+
+  // Weekly running km, your data (current week partial)
+  const weeks = [['14',23.59],['21',15.02],['28',14.22],['5',15.34],['12',10.09],['19',13.27],['26',8.93],['2',19.06],['9',5.02]];
+  const vol = document.getElementById('vol');
+  weeks.forEach(([label, km], i) => {
+    const d = document.createElement('div'); if (i === weeks.length - 1) d.className = 'cur';
+    d.innerHTML = `<i style="height:${Math.max(4, km / 23.59 * 80)}px" title="${km} km"></i><b>${label}</b>`;
+    vol.appendChild(d);
+  });
+
+  // Activities, your data
+  const acts = [
+    ['This week · Nov 9 – 15', [
+      ['run','Run','Mon · Nov 9 · 38 min · 7:34 /km','5.02','km'],
+      ['gym','Strength','Mon · Nov 9 · 33 min','91','avg bpm']]],
+    ['Last week · Nov 2 – 8', [
+      ['other','Walk','Sun · Nov 8 · 36 min','1.88','km'],
+      ['run','Long run','Sun · Nov 8 · 48 min · 5:59 /km','8.03','km'],
+      ['other','Walk','Sun · Nov 8 · 6 min','0.53','km'],
+      ['other','Cooldown','Sat · Nov 7 · 35 min','94','avg bpm'],
+      ['run','Run','Fri · Nov 6 · 27 min · 5:23 /km','5.02','km'],
+      ['run','Run','Wed · Nov 4 · 35 min · 5:49 /km','6.02','km'],
+      ['gym','Strength','Tue · Nov 3 · 35 min','87','avg bpm'],
+      ['gym','Strength','Mon · Nov 2 · 26 min','98','avg bpm']]],
+  ];
+  function renderActs(filter) {
+    document.getElementById('act-list').innerHTML = acts.map(([title, rows]) => {
+      const shown = rows.filter(r => filter === 'all' || r[0] === filter);
+      if (!shown.length) return '';
+      return `<div class="group">${title}</div><div class="rows">` + shown.map(([k, t, s, n, u]) =>
+        `<button class="act"${k === 'run' ? ' data-go="run"' : ''}><span class="dot ${k}"></span><div class="main"><div class="t">${t}</div><div class="s">${s}</div></div><div class="r">${n}<small>${u}</small></div><span class="chev">›</span></button>`).join('') + '</div>';
+    }).join('');
+  }
+  renderActs('all');
+
+  // Splits (sample)
+  const splits = [['1','6:08',146],['2','6:01',149],['3','5:57',150],['4','5:58',151],['5','5:55',152],['6','5:57',153],['7','5:56',155],['8','5:52',158],['0.03','5:40',160]];
+  document.getElementById('splits').innerHTML = splits.map(([k, p, h]) => {
+    const [m, s] = p.split(':').map(Number); const w = Math.round((420 - (m * 60 + s - 330)) / 420 * 100);
+    return `<tr><td>${k}</td><td><div class="spl" style="width:${w}%"></div></td><td>${p}</td><td>${h}</td></tr>`;
+  }).join('');
+  document.getElementById('effort').innerHTML = Array.from({length: 11}, (_, i) => `<button${i === 4 ? ' class="on"' : ''}>${i}</button>`).join('');
+
+  // Coach week: your sessions for Nov 9 – 15 (volumes on runs are sample)
+  const week = {
+    mon: { d:'MON', n:9, items:[['gym','Chest & Triceps','gym · 33 min','done'],['run','Run 5.02 km','not planned · 38 min','unplanned']] },
+    tue: { d:'TUE', n:10, today:true, items:[['gym','Back & Biceps','gym','planned']] },
+    wed: { d:'WED', n:11, items:[['run','Easy run','6 km · easy','planned']] },
+    thu: { d:'THU', n:12, items:[['gym','Shoulders & Abs','gym','planned']] },
+    fri: { d:'FRI', n:13, items:[['gym','Legs & Glutes','gym','planned']] },
+    sat: { d:'SAT', n:14, items:[['rest','Rest','','rest']] },
+    sun: { d:'SUN', n:15, items:[['run','Long run','12 km · easy','planned']] },
+  };
+  let proposal = 'none'; // none | preview | accepted
+  function sessHTML(day, [kind, title, sub, status], extra = '') {
+    const cls = ['sess', status === 'done' ? 'done' : '', status === 'rest' ? 'rest' : '', status === 'unplanned' ? 'unplanned' : '', extra].join(' ');
+    const tag = { done:'Done', partial:'Partial', skipped:'Skipped', unplanned:'Workout', ghost:'Proposed', rest:'' }[status] ?? 'Planned';
+    return `<button class="${cls}" data-sess="${day}" data-title="${title}" data-kind="${kind}"><span class="dot ${kind}"></span><div class="main"><div class="t">${title}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div>${tag ? `<span class="tag">${tag}</span>` : ''}</button>`;
+  }
+  function renderWeek() {
+    document.getElementById('days').innerHTML = Object.entries(week).map(([key, day]) => {
+      let items = day.items.map(it => sessHTML(key, it, key === 'sun' && proposal === 'preview' ? 'leaving' : '')).join('');
+      if (key === 'sat' && proposal === 'preview') items += sessHTML(key, ['run','Long run','12 km · easy · from Sunday','ghost'], 'ghost');
+      if (key === 'sat' && proposal === 'accepted') items = sessHTML(key, ['run','Long run','12 km · easy','planned']);
+      if (key === 'sun' && proposal === 'accepted') items = '<div class="empty-day">Nothing planned</div>';
+      return `<div class="day${day.today ? ' today' : ''}"><div class="d">${day.d}<b>${day.n}</b></div><div class="list">${items}</div></div>`;
+    }).join('') + '<button class="btn block" style="margin-top:12px">+ Add a session</button>';
+  }
+  renderWeek();
+
+  // Chat demo: the to-do list is the loading state; the change is a preview until accepted
+  let working = false;
+  function setWorking(on) {
+    working = on;
+    document.getElementById('seg-work').classList.toggle('on', on);
+    document.getElementById('tab-badge').classList.toggle('on', on);
+    document.getElementById('banner').classList.toggle('on', on);
+  }
+  function ask() {
+    if (working || proposal !== 'none') return;
+    const thread = document.getElementById('thread');
+    document.getElementById('suggest').remove();
+    thread.insertAdjacentHTML('beforeend', `<div class="msg you">Move Sunday's long run to Saturday</div>
+      <div class="msg coach" id="live"><span class="who">COACH</span><p style="color:var(--text-2)">Coach is working…</p>
+      <ol class="todo"><li>Read this week</li><li>Move the long run to Saturday</li><li>Check the week against the rules</li></ol></div>`);
+    pane('chat'); setWorking(true);
+    const items = document.querySelectorAll('#live .todo li');
+    items.forEach((li, i) => setTimeout(() => li.classList.add('done'), 900 * (i + 1)));
+    setTimeout(() => {
+      setWorking(false); proposal = 'preview'; renderWeek();
+      document.getElementById('live').innerHTML = `<span class="who">COACH</span>
+        <p>Saturday was a rest day, so the long run fits there. It is an easy run, so Friday's Legs &amp; Glutes doesn't clash with it. Sunday is left free.</p>
+        <div class="decision" id="decision"><div class="label">Preview on your week</div><div class="what">Long run · Sunday → Saturday</div>
+        <div class="row"><button class="btn primary" data-decide="accept">Accept</button><button class="btn" data-decide="undo">Undo</button></div>
+        <div class="state" id="decision-state"></div></div>`;
+      const p = document.getElementById('pane-chat'); p.scrollTop = p.scrollHeight;
+    }, 900 * 4);
+  }
+
+  document.addEventListener('click', e => {
+    const go = e.target.closest('[data-go]'); if (go) show(go.dataset.go);
+    const pn = e.target.closest('[data-pane]'); if (pn) pane(pn.dataset.pane);
+    const open = e.target.closest('[data-open]'); if (open) openSheet('tue', 'Back & Biceps', 'gym');
+    const f = e.target.closest('[data-filter]');
+    if (f) { document.querySelectorAll('#filters .chip').forEach(c => c.classList.toggle('on', c === f)); renderActs(f.dataset.filter); }
+    const ch = e.target.closest('[data-chart]');
+    if (ch) {
+      document.querySelectorAll('#chart-seg button').forEach(b => b.classList.toggle('on', b === ch));
+      document.querySelectorAll('[data-series]').forEach(s => s.classList.toggle('on', s.dataset.series === ch.dataset.chart));
+    }
+    const eff = e.target.closest('#effort button');
+    if (eff) document.querySelectorAll('#effort button').forEach(b => b.classList.toggle('on', b === eff));
+    if (e.target.closest('#summary')) document.getElementById('summary-body').classList.toggle('on');
+    const s = e.target.closest('[data-sess]');
+    if (s && !s.classList.contains('rest') && !s.classList.contains('ghost')) openSheet(s.dataset.sess, s.dataset.title, s.dataset.kind);
+    if (e.target.closest('#sheet') && (e.target.id === 'sheet' || e.target.closest('[data-mark]'))) {
+      const m = e.target.closest('[data-mark]');
+      if (m && sheetFor) { const it = week[sheetFor.day].items.find(x => x[1] === sheetFor.title); if (it) it[3] = m.dataset.mark; renderWeek(); }
+      document.getElementById('sheet').classList.remove('on');
+    }
+    const a = e.target.closest('[data-ask]'); if (a && a.dataset.ask === 'move') ask();
+    const dec = e.target.closest('[data-decide]');
+    if (dec) {
+      proposal = dec.dataset.decide === 'accept' ? 'accepted' : 'none';
+      document.getElementById('decision').classList.add('settled');
+      document.getElementById('decision-state').textContent = proposal === 'accepted' ? 'Accepted · on your week' : 'Undone · nothing changed';
+      renderWeek();
+    }
+  });
+  let sheetFor = null;
+  function openSheet(day, title, kind) {
+    sheetFor = { day, title };
+    const d = week[day];
+    document.getElementById('sheet-title').textContent = title;
+    document.getElementById('sheet-sub').textContent = `${d.d.charAt(0) + d.d.slice(1).toLowerCase()} · Nov ${d.n} · ${kind}`;
+    document.getElementById('sheet-swap').style.display = kind === 'gym' ? '' : 'none';
+    document.getElementById('sheet').classList.add('on');
+  }
+</script>
+</body>
+</html>

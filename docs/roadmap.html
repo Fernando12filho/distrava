@@ -70,10 +70,10 @@
   <div class="top">
     <div>
       <div class="wordmark">D<span>I</span>STRAVA</div>
-      <h1>Roadmap · M1 → M2 → M3 → M4</h1>
+      <h1>Roadmap · M1 → M2 → M3 → M4 → M5</h1>
     </div>
     <div class="meta">
-      Updated 2026-10-27 · from plan.md
+      Updated 2026-12-01 · from plan.md
       <div class="legend"><span class="chip st-done">Done</span> <span class="chip st-in_progress">In progress</span> <span class="chip st-next">Next</span> <span class="chip st-todo">Not started</span> <span class="chip st-research">Needs research</span></div>
       <div class="legend"><span class="badge src-R">Research</span> <span class="badge src-Y">Your decision</span> <span class="badge src-S">Coach spec</span> <span class="badge src-A">Assumption</span></div>
     </div>
@@ -237,8 +237,8 @@
         <span class="mid">M3</span>
         <h2>Gym &amp; foundations</h2>
         <p class="summary">The gym side gets the same depth as running.</p>
-        <div class="progress"><span style="width:50%"></span></div>
-        <span class="count">4 / 8 done</span>
+        <div class="progress"><span style="width:56%"></span></div>
+        <span class="count">5 / 9 done</span>
       </header>
       <ul>
         <li class="item st-done">
@@ -249,7 +249,7 @@
         <li class="item st-done">
           <span class="chip st-done">Done</span>
           <span class="feature">Log a gym session: sets, reps, weight, reps in reserve</span>
-          <span class="notes">2026-10-20: a gym session on the board now matches the day&#x27;s strength import; once done, each exercise starts as its planned sets × reps and you change anything (reps, weight, reps in reserve, add/remove sets). &quot;Hard set&quot; only when you enter ≤ 3 in reserve (RULE-LOAD-03) · #18</span>
+          <span class="notes">2026-11-10 (your call): optional, folded on a finished session and created only when you start it (DS-11). 2026-10-20: a gym session on the board now matches the day&#x27;s strength import; each exercise starts as its planned sets × reps and you change anything (reps, weight, reps in reserve, add/remove sets). &quot;Hard set&quot; only when you enter ≤ 3 in reserve (RULE-LOAD-03) · #18</span>
         </li>
         <li class="item st-in_progress">
           <span class="chip st-in_progress">In progress</span>
@@ -265,6 +265,11 @@
           <span class="chip st-done">Done</span>
           <span class="feature">Weekly hard sets per muscle group</span>
           <span class="notes">2026-10-21: Coach page, beside the week — hard sets per muscle group, in how many sessions, and &quot;growth&quot; (10+) or &quot;maintenance&quot; (3+) range; sets without reps in reserve are listed as not counted, never guessed. The 10 / 3 bands still need the ACSM 2026 check (#24). RULE-WEEK-02/03 · #21</span>
+        </li>
+        <li class="item st-done">
+          <span class="chip st-done">Done</span>
+          <span class="feature">Swap or add an exercise by hand</span>
+          <span class="notes">2026-11-10: on a planned session, a list of catalog exercises of the same kind, grouped by muscle (DS-11). Reps stay as a suggestion to read; a swap keeps them, an added exercise starts with none. Not yet: creating your own exercise (spec D6) · #45</span>
         </li>
         <li class="item st-todo">
           <span class="chip st-todo">Not started</span>
@@ -289,7 +294,7 @@
         <h2>Coach &amp; trainer</h2>
         <p class="summary">Spec: <code>Distrava Coach — Use Cases, Decisions &amp; Test Plan.md</code>. Resumed 2026-10-21 (paused after step 4 on 2026-10-20): the rest of M3 needs a coach that can plan.</p>
         <div class="progress"><span style="width:50%"></span></div>
-        <span class="count">7 / 14 done</span>
+        <span class="count">8 / 16 done</span>
       </header>
       <ul>
         <li class="item st-done">
@@ -332,15 +337,25 @@
           <span class="feature">7. Coach tools, preview, undo</span>
           <span class="notes">2026-10-21: ask the coach on the Coach page; it can move or remove a session, swap an exercise (same kind only), change a volume or plan easy/hard. Code checks every call (only planned sessions from today on with nothing logged, same limits as editing by hand, no new spacing clash) and sends rejected ones back once; otherwise it says it couldn&#x27;t. The change shows faded on the board with its reason and the exact before → after lines; Accept or Discard, then Undo restores it exactly. If you edit the week first, accept is refused; once you use a changed session, undo is no longer offered. Any number in the coach&#x27;s words that it wasn&#x27;t given is sent back. 2026-10-27: remembers this week&#x27;s conversation (last 10 turns). Not yet: changing a session&#x27;s kind (run → ride), notes, profile proposals (#26) · #28</span>
         </li>
+        <li class="item st-done">
+          <span class="chip st-done">Done</span>
+          <span class="feature">User path for goals and planning: a card above the board when no goal is set, then a short setup in the Coach panel (one required question — what you want from training — the rest skippable, each answer saved when given), a strip with the goal and &quot;Week 1 of 12&quot;, &quot;Plan this week&quot;, a neutral &quot;what&#x27;s next&quot; when the block ends</span>
+          <span class="notes">Your calls 2026-11-10: goals live on the Coach page, not Settings; setup is the app&#x27;s own questions, no AI and no key needed; the word &quot;season&quot; stays out of setup; one skippable &quot;anything hurting or to avoid?&quot; question (the coach avoids it, gives no injury advice); equipment stays something you tell the coach. Days, experience, usual distance and what to avoid are the same fields Settings shows. Mockup: <code>design_handoff_distrava/DISTRAVA Goal Path.mockup.html</code>. Built 2026-11-10, tests first (DS-13): answers save one at a time, so stopping anywhere keeps them; &quot;Plan this week&quot; sends the coach a fixed request and needs your key. Not yet: dated situation notes, usual distance editable in Settings · AC-21, AC-22 · #29, #42</span>
+        </li>
+        <li class="item st-todo">
+          <span class="chip st-todo">Not started</span>
+          <span class="feature">Phases and revision checks: the goal divided by months into phases (base, build, peak, recover); at the end of each phase code compares planned with done and the coach proposes maintain, adjust or re-plan; a log of what changed and why</span>
+          <span class="notes">From your diagram (2026-11-03). What goes in a phase and the revision thresholds are training advice, so they need research first; until then the strip counts weeks. Comes after 8b</span>
+        </li>
         <li class="item st-in_progress">
           <span class="chip st-in_progress">In progress</span>
           <span class="feature">8a. Agent loop: the coach reads what it needs, writes a plan you see live, asks you when something&#x27;s missing, and checks its own draft before showing it</span>
-          <span class="notes">Like a coding agent, built for training: read tools (any week, history, goals, research rules, exercises by equipment), <code>check_plan</code> = the Week check on its draft, <code>update_plan</code> (the loading state), <code>ask_user</code> with option buttons. Writes still go to one preview you accept or undo. Step and cost caps per request. No web search: advice comes from the research file only. 2026-10-27, slice 1 of 5 done: the coach works in steps — changes build up in one draft, it can read any other week (<code>get_week</code>, read-only, never creates a week), and a request stops at 8 steps or $0.25, showing its draft only if it passes the Week check. Slice 4 partly done (#43): the coach&#x27;s steps show live and stay folded under each answer; its own to-do list (<code>update_plan</code>) is not built yet. Slice 2 done: <code>check_plan</code> runs the Week check on its own draft — spacing clashes (marked new or already there), hard runs (RULE-WEEK-01), running distance vs your last 2 weeks (RULE-PROG-02) — and the coach is told to fix new clashes before finishing. Your call: adding sessions and drafts over several weeks come next (moved up from 8b), then the rest of 8a. 2026-10-29, slice 3 started: <code>search_rules</code> done — the coach looks up rules in <code>research/training-rules.md</code> (up to 3, with parameters, sources and caveats, plus popular rules the research rejects); a topic the file doesn&#x27;t cover answers &quot;not covered&quot;; a rule id the coach cites must be one it looked up. <code>search_exercises</code> done: catalog exercises by muscle group, equipment on hand (bodyweight always fits), category, or stand-ins for one exercise. <code>get_history</code> done: what you actually did between two dates (up to today, at most 12 weeks), week by week — runs, distance, time, other workouts, load from rated workouts, hard sets per muscle, coach sessions by status — and each workout. Next: <code>get_goals</code> (with 8b&#x27;s season goal); then <code>ask_user</code> and <code>update_plan</code> · AC-14..18 · #42</span>
+          <span class="notes">Like a coding agent, built for training: read tools (any week, history, goals, research rules, exercises by equipment), <code>check_plan</code> = the Week check on its draft, <code>update_plan</code> (the loading state), <code>ask_user</code> with option buttons. Writes still go to one preview you accept or undo. Step and cost caps per request. No web search: advice comes from the research file only. 2026-10-27, slice 1 of 5 done: the coach works in steps — changes build up in one draft, it can read any other week (<code>get_week</code>, read-only, never creates a week), and a request stops at 8 steps or $0.25, showing its draft only if it passes the Week check. Slice 4 partly done (#43): the coach&#x27;s steps show live and stay folded under each answer; its own to-do list (<code>update_plan</code>) done 2026-11-03. Slice 2 done: <code>check_plan</code> runs the Week check on its own draft — spacing clashes (marked new or already there), hard runs (RULE-WEEK-01), running distance vs your last 2 weeks (RULE-PROG-02) — and the coach is told to fix new clashes before finishing. Your call: adding sessions and drafts over several weeks come next (moved up from 8b), then the rest of 8a. 2026-10-29, slice 3 started: <code>search_rules</code> done — the coach looks up rules in <code>research/training-rules.md</code> (up to 3, with parameters, sources and caveats, plus popular rules the research rejects); a topic the file doesn&#x27;t cover answers &quot;not covered&quot;; a rule id the coach cites must be one it looked up. <code>search_exercises</code> done: catalog exercises by muscle group, equipment on hand (bodyweight always fits), category, or stand-ins for one exercise. <code>get_history</code> done: what you actually did between two dates (up to today, at most 12 weeks), week by week — runs, distance, time, other workouts, load from rated workouts, hard sets per muscle, coach sessions by status — and each workout. 2026-11-03: <code>update_plan</code> done — the coach&#x27;s short to-do list (at most 6 items) shows live above its steps, finished items struck through (DS-09); it never touches the draft and passes the number check. 2026-11-10: <code>get_goals</code> done — your goal, where its block stands, your profile and what you haven&#x27;t said yet; the goal, profile and what to avoid also go with every request (AC-22), history only through tools. <code>ask_user</code> done — the coach asks one question with 2 to 4 option buttons (or you type), the request pauses and your answer carries it on with the same draft and the same step and cost limits; an edit you make while it waits wins. 8a&#x27;s tools are complete · AC-14..18, AC-22 · #42</span>
         </li>
         <li class="item st-in_progress">
           <span class="chip st-in_progress">In progress</span>
           <span class="feature">8b. Plan toward your season goal: main + season goal, situation notes (travel, equipment, little time) with dates, add sessions, drafts over several weeks</span>
-          <span class="notes">2026-10-27, moved up (your call): the coach can add sessions to this week (<code>add_session</code>, checked like a manual add; volumes only from your past weeks or your words, never chosen by the AI; new sessions count in the spacing check; accept creates them, undo removes them exactly). Drafts over several weeks done: one request plans this week and up to 4 ahead; each change names its week; the preview shows on every week it touches; accept writes all or none (an edit in any of its weeks blocks it) and undo restores them all, byte-for-byte (AC-20). Next: main + season goal, situation notes. Situation is never a fixed setting: you say it or the coach asks. Volumes from your recent weeks replace the 8 km default. RULE-WEEK-01..04, PROG-02, PROG-04; D2 decided 2026-10-29: by time. Goals are edited in Settings, shown above the board. AC-19, AC-20 · #29</span>
+          <span class="notes">2026-10-27, moved up (your call): the coach can add sessions to this week (<code>add_session</code>, checked like a manual add; volumes only from your past weeks or your words, never chosen by the AI; new sessions count in the spacing check; accept creates them, undo removes them exactly). Drafts over several weeks done: one request plans this week and up to 4 ahead; each change names its week; the preview shows on every week it touches; accept writes all or none (an edit in any of its weeks blocks it) and undo restores them all, byte-for-byte (AC-20). 2026-11-10: goal with an end date done (see the user path row). Next: situation notes with dates; the Week check by share of running time. Situation is never a fixed setting: you say it or the coach asks. Volumes from your recent weeks replace the 8 km default. RULE-WEEK-01..04, PROG-02, PROG-04; D2 decided 2026-10-29: by time. Goals on the Coach page, not Settings (your call 2026-11-10, replaces 2026-10-29). AC-19, AC-20 · #29</span>
         </li>
         <li class="item st-todo">
           <span class="chip st-todo">Not started</span>
@@ -364,6 +379,67 @@
         </li>
       </ul>
     </section>
+    <section class="milestone">
+      <header>
+        <span class="mid">M5</span>
+        <h2>On your phone</h2>
+        <p class="summary">Distrava runs on your iPhone from the same Python code, with phone-made screens. iOS first; Android once iOS works. MVP (2026-12-01): on your phone through TestFlight, your history on it, workouts from Apple Health arriving by themselves, your choice of AI.</p>
+        <div class="progress"><span style="width:20%"></span></div>
+        <span class="count">2 / 10 done</span>
+      </header>
+      <ul>
+        <li class="item st-done">
+          <span class="chip st-done">Done</span>
+          <span class="feature">Spike: the app runs inside an iPhone app</span>
+          <span class="notes">2026-12-01, iOS simulator (iPhone 17): Briefcase packages <code>app/</code> unchanged; a small shell (<code>mobile/distrava</code>) starts Flask on the phone&#x27;s own 127.0.0.1 and shows it in a web view. On a copy of your data the dashboard is up 2.3 s after launch; both run charts draw; the coach streams sentence by sentence. App 100 MB (Python 50, libraries 19, system modules 28, Distrava 0.9). Spike-only: a fake coach, and a start-page/probe option for checking without tapping · #46</span>
+        </li>
+        <li class="item st-in_progress">
+          <span class="chip st-in_progress">In progress</span>
+          <span class="feature">Phone layouts, separate from desktop</span>
+          <span class="notes">Own templates and CSS for the phone, chosen when the phone app asks; first dashboard, activity, Coach (board as a day list, chat full screen), from a design mock first. 2026-12-01: clickable mockup <code>design_handoff_distrava/DISTRAVA Phone.mockup.html</code>, all 11 proposals approved (DS-14 … DS-24). Built so far: the phone shell (bottom tabs, large titles, no native title bar), Today, More, Activities (chips, rows by week) and a run (stats grid, one chart at a time, zones bar, splits, best efforts, effort); and Coach (Week / Chat switch, days as a list, a bottom sheet per session with status, move, easy/hard, exercises, effort and set logging, week check and hard sets in one line, full-screen chat with streaming, the Coach tab pulsing on every page while the coach works). Screens without a phone design (Import, Records, Settings) open inside the shell. Not on the phone yet: the run&#x27;s route map; set logging works but has no phone design · #47</span>
+        </li>
+        <li class="item st-done">
+          <span class="chip st-done">Done</span>
+          <span class="feature">Your API key on the phone</span>
+          <span class="notes">2026-12-01: in the iOS Keychain (save, read back after a restart, remove — checked on the simulator), trusted certificates bundled for the coach&#x27;s HTTPS call, the real coach instead of the spike&#x27;s fake one · #49</span>
+        </li>
+        <li class="item st-in_progress">
+          <span class="chip st-in_progress">In progress</span>
+          <span class="feature">MVP 1. On your iPhone through TestFlight, updates arrive by themselves</span>
+          <span class="notes">Your existing developer team and TestFlight record, a release script on the Mac: build number, archive, automatic signing with your Xcode login (an App Store Connect API key optional), upload; internal testing, no App Review. 2026-12-01: <code>scripts/release_ios.py</code> and <code>docs/ios-release.md</code> ready; the app builds for a real iPhone (unsigned check, 94 MB); ships as version 2.0 of your existing app <code>com.fernandomelo.distrava</code> (HealthKit already set up); MIT licence added. First build uploaded 2026-12-01 (<code>202612012003</code>) after two account fixes on your side (Xcode login renewed, App Store Connect record created); next: you in the internal testing group, Automatic Updates on · #51</span>
+        </li>
+        <li class="item st-todo">
+          <span class="chip st-todo">Not started</span>
+          <span class="feature">MVP 2. Your history on the phone, once</span>
+          <span class="notes">Drop a copy of <code>fitness.db</code> in the app&#x27;s folder (Finder / Files); the phone becomes the home of your data · #52</span>
+        </li>
+        <li class="item st-todo">
+          <span class="chip st-todo">Not started</span>
+          <span class="feature">MVP 3a. Apple Health: new workouts on open and pull-to-refresh</span>
+          <span class="notes">HealthKit bridge, pure conversion tested with simulated records, same duplicate key as <code>export.zip</code> imports · #53</span>
+        </li>
+        <li class="item st-todo">
+          <span class="chip st-todo">Not started</span>
+          <span class="feature">MVP 3b. Apple Health in the background: workouts arrive before you open the app</span>
+          <span class="notes">HealthKit background delivery; after 3a works · #54</span>
+        </li>
+        <li class="item st-todo">
+          <span class="chip st-todo">Not started</span>
+          <span class="feature">MVP 4. Choose your AI: Claude, GPT, an OpenAI-compatible endpoint or a local model</span>
+          <span class="notes">Key per provider in the keychain; research whether account sign-in is officially offered first; subscriptions the legitimate way through #33 (MCP) · #55</span>
+        </li>
+        <li class="item st-todo">
+          <span class="chip st-todo">Not started</span>
+          <span class="feature">Open source: MIT licence, README, no personal data in the repo</span>
+          <span class="notes">#56</span>
+        </li>
+        <li class="item st-todo">
+          <span class="chip st-todo">Not started</span>
+          <span class="feature">Android</span>
+          <span class="notes">Same code; needs Google&#x27;s Android SDK licence accepted by you, then Health Connect for workouts</span>
+        </li>
+      </ul>
+    </section>
   </div>
 
   <div class="panels">
@@ -384,6 +460,11 @@
         <tr><td><span class="chip st-next">Next</span></td><td>Try the coach once with your key (Coach page → &quot;Ask your coach…&quot;, e.g. &quot;move Thursday&#x27;s run to Saturday&quot;); each request is one Opus call, recorded in Settings with its cost</td><td class="muted">you</td></tr>
         <tr><td><span class="chip st-next">Next</span></td><td>Run the topic H follow-up prompt (end of <code>research/PROMPT.md</code>), save it as <code>research/training-rules-H.md</code></td><td class="muted">you</td></tr>
         <tr><td><span class="chip st-todo">Not started</span></td><td>Board columns (Projects kanban): the token has no <code>project</code> scope — run <code>gh auth refresh -s project</code> outside the jail, then I can move cards</td><td class="muted">you</td></tr>
+        <tr><td><span class="chip st-done">Done</span></td><td>Review the phone mockup (open <code>design_handoff_distrava/DISTRAVA Phone.mockup.html</code>): approve, change or drop P1–P11</td><td class="muted">you — all approved 2026-12-01</td></tr>
+        <tr><td><span class="chip st-todo">Not started</span></td><td>Android, when we get there: accept Google&#x27;s Android SDK licence (Briefcase asks on <code>briefcase create android</code>)</td><td class="muted">you</td></tr>
+        <tr><td><span class="chip st-done">Done</span></td><td>Before the app goes on your own iPhone: free Apple ID or the $99/year developer account?</td><td class="muted">you — developer account, 2026-12-01</td></tr>
+        <tr><td><span class="chip st-done">Done</span></td><td>First iPhone release: Team ID in <code>~/.zshrc</code>, Xcode signed in, App Store Connect record, <code>scripts/release_ios.py</code> outside ai-jail</td><td class="muted">you — uploaded 2026-12-01</td></tr>
+        <tr><td><span class="chip st-next">Next</span></td><td>TestFlight: add yourself to an internal testing group, accept the invite, turn on Automatic Updates; then tell me how the first launch went</td><td class="muted">you</td></tr>
         <tr><td><span class="chip st-done">Done</span></td><td>Issues #7 and #9: add them to this plan</td><td class="muted">you — added to M1 and M2</td></tr>
         <tr><td><span class="chip st-done">Done</span></td><td>Push branch <code>coach-board</code> — already merged into <code>main</code>, which is pushed</td><td class="muted">—</td></tr>
       </table>
@@ -416,7 +497,7 @@
         <tr><td><span class="chip st-done">Done</span></td><td>F. Mobility, stretching, meditation — RULE-MOB-01..03</td><td class="muted">M3</td></tr>
         <tr><td><span class="chip st-done">Done</span></td><td>G. Post-workout check-in — RULE-CHECK-01..02</td><td class="muted">M4 step 10</td></tr>
         <tr><td><span class="chip st-todo">Not started</span></td><td>ACSM 2026 resistance-training update (replaces the 2009 stand)</td><td class="muted">check before the weekly hard-sets view · #24</td></tr>
-        <tr><td><span class="chip st-next">Next</span></td><td>H. Goals the research doesn&#x27;t cover yet: gaining weight (surplus, rate), marathon training + muscle gain together, a no-deadline marathon build, height/weight as inputs, weigh-in trends; also covers the ACSM 2026 check (#24)</td><td class="muted">prompt written 2026-10-20, waiting for you to run it; needed before the coach can plan your example goal (M4)</td></tr>
+        <tr><td><span class="chip st-next">Next</span></td><td>H. Goals the research doesn&#x27;t cover yet: monthly half marathons building to monthly marathons or 30 km, rep ranges per exercise, gaining weight (surplus, rate), running + muscle gain together, height/weight as inputs, weigh-in trends; also covers the ACSM 2026 check (#24)</td><td class="muted">prompt written 2026-10-20, rewritten around your goal 2026-11-10, waiting for you to run it; needed before the coach can plan your example goal (M4)</td></tr>
     </table>
   </section>
 
@@ -436,12 +517,14 @@
         <tr><td>Best-effort distances mirror Strava</td><td class="muted">records</td><td><span class="badge src-Y">Your decision</span> </td></tr>
         <tr><td>A best effort can&#x27;t include a gap over 15 s that covers more than 2× the run&#x27;s typical speed</td><td class="muted">records, PRs</td><td><span class="badge src-A">Assumption</span> from your data, pending your OK</td></tr>
         <tr><td>Match an import to a session: same type, same day, ±25 %</td><td class="muted">coach</td><td><span class="badge src-Y">Your decision</span> proposed by me, you approved</td></tr>
-        <tr><td>A run one day off asks instead of matching</td><td class="muted">coach</td><td><span class="badge src-Y">Your decision</span> proposed by me, you approved</td></tr>
+        <tr><td>A workout one day off asks instead of matching, unless a session of that type was already ticked off on the workout&#x27;s own day, or the workout fits its own day&#x27;s session in another week</td><td class="muted">coach</td><td><span class="badge src-Y">Your decision</span> proposed by me, you approved; refined 2026-11-10</td></tr>
+        <tr><td>A session ticked off by hand can link to a matching workout from the same day, with one tap</td><td class="muted">coach</td><td><span class="badge src-Y">Your decision</span> 2026-11-10</td></tr>
+        <tr><td>Sets count toward the week only while their session stands as done or partial</td><td class="muted">coach, history</td><td><span class="badge src-Y">Your decision</span> 2026-11-10</td></tr>
         <tr><td>No fixed easy / moderate / hard per exercise: &quot;hard&quot; comes only from your session rating or reps in reserve</td><td class="muted">catalog, coach</td><td><span class="badge src-R">Research</span> RULE-LOAD-04 (retired 2026-10-21)</td></tr>
         <tr><td>Session effort: your 0–10 rating; load = rating × minutes; ≤ 2 easy, 3–4 moderate, ≥ 5 hard (cut-offs are the scale&#x27;s labels, a convention)</td><td class="muted">activity page, coach</td><td><span class="badge src-R">Research</span> RULE-LOAD-01</td></tr>
         <tr><td>A logged set is &quot;hard&quot; only when you enter ≤ 3 reps in reserve; without an entry it is neither</td><td class="muted">gym log</td><td><span class="badge src-R">Research</span> RULE-LOAD-03, RULE-LOAD-04</td></tr>
         <tr><td>A gym session matches a strength workout (traditional or functional) on the same day, whatever its length</td><td class="muted">coach</td><td><span class="badge src-Y">Your decision</span> 2026-10-20: the plan, not the import, says what was done</td></tr>
-        <tr><td>A finished gym session starts as a copy of its plan, set by set; editing the plan later never changes it</td><td class="muted">gym log</td><td><span class="badge src-Y">Your decision</span> 2026-10-20</td></tr>
+        <tr><td>Tracking sets is optional; when started it copies the plan, set by set; editing the plan later never changes it, and an exercise with logged sets can&#x27;t be removed</td><td class="muted">gym log</td><td><span class="badge src-Y">Your decision</span> 2026-11-10 (was automatic, 2026-10-20)</td></tr>
         <tr><td>Hard sets per muscle per week: 10+ is the growth range, about 3 maintains</td><td class="muted">coach</td><td><span class="badge src-R">Research</span> RULE-WEEK-02 (Schoenfeld 2017; pending the ACSM 2026 check, #24)</td></tr>
         <tr><td>Any number of sessions per muscle is fine; only the weekly total is compared</td><td class="muted">coach</td><td><span class="badge src-R">Research</span> RULE-WEEK-03 (Schoenfeld 2019)</td></tr>
         <tr><td>Each exercise counts toward its one catalog muscle group (no partial credit for helper muscles)</td><td class="muted">coach</td><td><span class="badge src-A">Assumption</span> simplest count; the research gives no rule for it</td></tr>
@@ -457,6 +540,7 @@
         <tr><td>The coach&#x27;s training advice comes only from <code>search_rules</code> over the research file; it names the rule id, can&#x27;t cite one it didn&#x27;t look up, and says &quot;not covered&quot; when the file has nothing</td><td class="muted">coach agent</td><td><span class="badge src-R">Research</span> the research file itself (AC-18) — no web search, no general knowledge</td></tr>
         <tr><td>Session templates (one leg day in the gym split)</td><td class="muted">coach</td><td><span class="badge src-R">Research</span> RULE-WEEK-04 — runners need 2 strength days with heavy legs — review (M3)</td></tr>
         <tr><td>A coach change touches only planned sessions from today on with nothing logged; it may not add a spacing clash (clashes already there are left to the Week check)</td><td class="muted">coach proposals</td><td><span class="badge src-A">Assumption</span> my design choice for &quot;you own the plan&quot; — confirm; the spacing check reuses RULE-REC-01/02/04</td></tr>
+        <tr><td>Suggested reps per exercise come from the session templates (e.g. pull-up 4 × 5)</td><td class="muted">coach</td><td><span class="badge src-A">Assumption</span> no source yet — topic H question 8 asks for rep ranges; until then the coach may only reuse them, never choose new ones</td></tr>
         <tr><td>Default volumes (e.g. running day = 8 km)</td><td class="muted">coach</td><td><span class="badge src-A">Assumption</span> no source — derive from your recent weeks (M4). On your data it makes this week&#x27;s plan 65 % above your last 2 weeks</td></tr>
     </table>
   </section>

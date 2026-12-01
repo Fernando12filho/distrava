@@ -15,8 +15,9 @@ NUMBERS = {
 TEXTS = {
     "split": 80,
     "goal": 300,
+    "avoid": 300,
 }
-FIELDS = ("runs_per_week", "gym_days_per_week", "split", "goal", "years_running", "years_lifting")
+FIELDS = ("runs_per_week", "gym_days_per_week", "split", "goal", "years_running", "years_lifting", "avoid")
 
 
 def _label(field):

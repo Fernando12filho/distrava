@@ -45,6 +45,7 @@ Earlier messages are this week's conversation so far; when the user refers to so
 
 How you work:
 - Work in steps. Read tools (like get_week) answer from the app; write tools change a draft of this week. Each write is checked by the app, and your draft builds up across steps.
+- For a request that takes several steps, show your to-do list with update_plan in your first round, beside your first reads, and update it as items get done.
 - Before you finish a change, call check_plan and fix every clash marked "new"; clashes already on the board are the user's to decide.
 - When you're done, reply without calling a tool: one or two plain sentences for the user. The user then sees the whole draft as one preview they accept or undo; nothing changes without them.
 - Only sessions with "can_change": true can change. Days are 0 = Monday … 6 = Sunday.
@@ -52,6 +53,9 @@ How you work:
 - To plan or fill a week, add sessions with add_session. Take volumes from the user's past weeks (get_history for what they did, get_week for what was planned) or from their request; if neither has them, ask the user instead of choosing numbers.
 - You can plan up to {MAX_WEEKS_AHEAD} weeks ahead: read each week with get_week first, then add to it with add_session and its week_start. The user accepts or undoes the whole draft at once.
 - When the user has limited equipment (travelling, at home), find what fits with search_exercises; bodyweight always fits.
+- The week's "goal" is what the user is training for and where its block of weeks stands; plan toward it. get_goals gives the same in full, with what the user hasn't said yet: ask rather than assume.
+- The profile's "avoid" is what the user said hurts or should be left out. Keep clear of it when you plan. You can't give injury advice: if asked, say it's not covered and suggest a professional.
+- When you need something that isn't in the request, the week or a tool result, ask with ask_user: one short question with 2 to 4 options. The user can also type their own answer. Don't ask what the week or get_goals already tell you.
 - Every write tool takes a "reason": one short sentence for the user, in plain words.
 - If the request needs something the tools can't do, or it's a question, answer in two or three sentences without tools.
 - Training advice (how hard, how much, how often, spacing, recovery, progression) comes only from search_rules. Name the rule id you rely on, like RULE-REC-02. If search_rules says "not covered", tell the user the app's research doesn't cover it; don't advise from general knowledge.
@@ -79,8 +83,112 @@ def system_prompt(catalog):
     return [{"type": "text", "text": _INSTRUCTIONS + _catalog_lines(catalog), "cache_control": {"type": "ephemeral"}}]
 
 
+# The coach's to-do list is a loading state, so it stays glanceable: a bound on
+# what the panel shows, not training advice.
+MAX_PLAN_STEPS = 6
+MAX_PLAN_TEXT = 80
+
+PLAN_TOOL = {
+    "name": "update_plan",
+    "description": "Show the user your short to-do list for this request while you work. Send the whole list each time, "
+    "marking items done as you finish them. Call it beside other tools rather than on its own: each round counts toward "
+    "the request's step limit. It changes nothing in the week.",
+    "strict": True,
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "steps": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {"text": {"type": "string"}, "done": {"type": "boolean"}},
+                    "required": ["text", "done"],
+                    "additionalProperties": False,
+                },
+            }
+        },
+        "required": ["steps"],
+        "additionalProperties": False,
+    },
+}
+
+
+def plan_steps(call, allowed):
+    """update_plan's list, checked before the user sees it: short, and held to the
+    number rule like every word the coach shows. A bad list raises ToolError."""
+    steps = [{"text": s["text"].strip(), "done": bool(s["done"])} for s in call["input"]["steps"]]
+    if not 1 <= len(steps) <= MAX_PLAN_STEPS:
+        raise tools.ToolError(f"A plan has 1 to {MAX_PLAN_STEPS} steps.")
+    if any(not s["text"] or len(s["text"]) > MAX_PLAN_TEXT for s in steps):
+        raise tools.ToolError(f"Each step is a few words, at most {MAX_PLAN_TEXT} characters.")
+    stray = _strays("\n".join(s["text"] for s in steps), allowed)
+    if stray:
+        raise tools.ToolError(stray)
+    return steps
+
+
+MIN_OPTIONS, MAX_OPTIONS = 2, 4
+MAX_QUESTION_TEXT = 300
+MAX_OPTION_TEXT = 80
+
+ASK_TOOL = {
+    "name": "ask_user",
+    "description": "Ask the user one short question when something you need is missing. The request pauses; "
+    f"their answer continues it with your draft kept. Give {MIN_OPTIONS} to {MAX_OPTIONS} short options; they can also type their own.",
+    "strict": True,
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "question": {"type": "string"},
+            "options": {"type": "array", "items": {"type": "string"}},
+        },
+        "required": ["question", "options"],
+        "additionalProperties": False,
+    },
+}
+ONE_QUESTION = "Ask one question at a time."
+WEEK_CHANGED = "The week changed while I was waiting for your answer, so I stopped. The board is unchanged; ask again if you still want it."
+ASKED_STEP = "Asked you a question"
+
+
+def asked(call, allowed):
+    """AC-17: the question as it will be shown, or ToolError so the coach rewords it."""
+    question = (call["input"].get("question") or "").strip()
+    options = [str(o).strip() for o in call["input"].get("options") or []]
+    if not question or len(question) > MAX_QUESTION_TEXT:
+        raise tools.ToolError(f"The question must be one short sentence, at most {MAX_QUESTION_TEXT} characters.")
+    if not MIN_OPTIONS <= len(options) <= MAX_OPTIONS or len(set(options)) != len(options):
+        raise tools.ToolError(f"Give {MIN_OPTIONS} to {MAX_OPTIONS} different options.")
+    if any(not o or len(o) > MAX_OPTION_TEXT for o in options):
+        raise tools.ToolError(f"Keep each of the options to at most {MAX_OPTION_TEXT} characters.")
+    # The user reads these words, so they're held to the same number rule as an answer.
+    stray = _strays(" ".join([question, *options]), allowed)
+    if stray:
+        raise tools.ToolError(stray)
+    return {"question": question, "options": options}
+
+
+def _plain(value):
+    return json.loads(json.dumps(value))
+
+
+def _restore(resume, weeks, load_week):
+    """Puts a paused request's drafts back. False when any week it had read was
+    edited meanwhile: the user's edit wins, as with a stale preview (AC-04)."""
+    for iso, original in resume["originals"].items():
+        week_start = date.fromisoformat(iso)
+        if week_start != weeks.current:
+            if load_week is None:
+                return False
+            weeks.load(week_start)
+        if _plain(weeks.original[week_start]) != original:
+            return False
+        weeks.draft[week_start] = copy.deepcopy(resume["drafts"][iso])
+    return True
+
+
 def tool_definitions():
-    defined = copy.deepcopy(read_tools.READ_TOOLS + tools.TOOLS)
+    defined = copy.deepcopy(read_tools.READ_TOOLS + [PLAN_TOOL, ASK_TOOL] + tools.TOOLS)
     defined[-1]["cache_control"] = {"type": "ephemeral"}
     return defined
 
@@ -120,6 +228,8 @@ def payload(week, context):
         "week_start": week_start.isoformat(),
         "units": units,
         "profile": context["profile"],
+        # AC-22: always sent, even when empty, so "no goal yet" is a fact and not a gap.
+        "goal": context.get("goal"),
         "week_check": context["week_check"],
         "sessions": sessions,
     }
@@ -135,9 +245,10 @@ def _label(session):
     return f"{day} {session['focus']} (session {session['id']})"
 
 
-def plan_check(draft, catalog, rebalancer_sessions, context):
-    """check_plan (AC-16): the Week check's three parts, computed on the draft."""
-    rebuilt = tools.rebuild(rebalancer_sessions, draft, catalog)
+def plan_check(draft, catalog, rebalancer_sessions, context, tail=None):
+    """check_plan (AC-16): the Week check's three parts, computed on the draft.
+    tail is last week's drafted final days, when the request changed that week too."""
+    rebuilt = tools.rebuild(tools.with_tail(rebalancer_sessions, tail), draft, catalog)
     by_id, is_new = {s["id"]: s for s in rebuilt}, tools.is_new_conflict(rebalancer_sessions)
     clashes = [
         {"rule": c["rule"], "reason": c["reason"], "sessions": [_label(by_id[i]) for i in c["session_ids"]], "groups": c["groups"], "new": is_new(c)}
@@ -237,17 +348,25 @@ class _Weeks:
     def changed(self):
         return [w for w in sorted(self.draft) if self.draft[w] != self.original[w]]
 
+    def tail(self, week_start, catalog):
+        """Last week's final days from this request's draft, if it changed that week;
+        otherwise None, and the board's own tail stands."""
+        before = week_start - timedelta(days=rebalancer.DAYS_PER_WEEK)
+        if before not in self.changed():
+            return None
+        return tools.tail_of(self.rebalancer[before], self.draft[before], catalog)
+
     def new_conflicts(self, catalog):
-        return {w: tools.new_conflicts(self.rebalancer[w], self.draft[w], catalog) for w in self.changed()}
+        return {w: tools.new_conflicts(self.rebalancer[w], self.draft[w], catalog, self.tail(w, catalog)) for w in self.changed()}
+
+    def _check(self, week_start, catalog):
+        return plan_check(self.draft[week_start], catalog, self.rebalancer[week_start], self.context[week_start], self.tail(week_start, catalog))
 
     def check(self, catalog):
-        result = plan_check(self.draft[self.current], catalog, self.rebalancer[self.current], self.context[self.current])
+        result = self._check(self.current, catalog)
         others = [w for w in self.changed() if w != self.current]
         if others:
-            result["other_weeks"] = {
-                w.isoformat(): {k: v for k, v in plan_check(self.draft[w], catalog, self.rebalancer[w], self.context[w]).items() if k != "distance"}
-                for w in others
-            }
+            result["other_weeks"] = {w.isoformat(): {k: v for k, v in self._check(w, catalog).items() if k != "distance"} for w in others}
         return result
 
     def change_lines(self, catalog, units):
@@ -402,7 +521,7 @@ def _conversation(history, week_start):
     return messages, outcome
 
 
-def propose(complete, week, catalog, rebalancer_sessions, request, context, history=(), readers=None, on_event=None):
+def propose(complete, week, catalog, rebalancer_sessions, request, context, history=(), readers=None, on_event=None, resume=None):
     """on_event, when given, streams the request (#43): {"type": "text"} for each
     checked sentence, {"type": "step"} for each tool call, and {"type": "reset"}
     when a finished answer is sent back for correction."""
@@ -427,11 +546,21 @@ def propose(complete, week, catalog, rebalancer_sessions, request, context, hist
         "research": readers.get("rules"),
         "catalog": catalog,
         "history": readers.get("history"),
+        "goals": readers.get("goals"),
         "today": context["today"],
         "units": units,
     }
-    applied, bad_rounds, spent = [], 0, 0.0
-    for _step in range(limits["max_steps"]):
+    applied, bad_rounds, spent, first_step = [], 0, 0.0, 0
+    if resume is not None:
+        # `request` is the user's answer to the question the coach paused on.
+        if not _restore(resume, weeks, readers.get("load_week")):
+            return {"status": "answer", "reply": WEEK_CHANGED, "calls": [], "after": None, "changes": []}
+        answer = {"type": "tool_result", "tool_use_id": resume["ask_id"], "content": request}
+        messages = resume["messages"] + [{"role": "user", "content": resume["feedback"] + [answer]}]
+        allowed = resume["allowed"] + "\n" + request
+        user_units = resume["user_units"] + "\n" + tools.unit_conversions(request)
+        applied, bad_rounds, spent, first_step = list(resume["applied"]), resume["bad_rounds"], resume["spent"], resume["steps_used"]
+    for _step in range(first_step, limits["max_steps"]):
         if on_event is None:
             result = complete(system, messages, defined)
         else:
@@ -445,11 +574,24 @@ def propose(complete, week, catalog, rebalancer_sessions, request, context, hist
         if result["stop_reason"] == "max_tokens":
             return _failed(TOO_LONG)
 
-        feedback, bad = [], False
+        feedback, bad, asking = [], False, None
         if result["tool_calls"]:
             for call in result["tool_calls"]:
                 try:
                     found = None
+                    if call["name"] == ASK_TOOL["name"]:
+                        if asking is not None:
+                            raise tools.ToolError(ONE_QUESTION)
+                        asking = {"id": call["id"], **asked(call, allowed + "\n" + "\n".join(weeks.change_lines(catalog, units)))}
+                        if on_event:
+                            on_event({"type": "step", "text": ASKED_STEP})
+                        continue
+                    if call["name"] == PLAN_TOOL["name"]:
+                        steps = plan_steps(call, allowed + "\n" + "\n".join(weeks.change_lines(catalog, units)))
+                        feedback.append({"type": "tool_result", "tool_use_id": call["id"], "content": "OK"})
+                        if on_event:
+                            on_event({"type": "plan", "steps": steps})
+                        continue
                     if call["name"] in read_tools.NAMES:
                         content = read_tools.run(call, sources)
                         allowed += "\n" + content
@@ -464,10 +606,10 @@ def propose(complete, week, catalog, rebalancer_sessions, request, context, hist
                     if on_event:
                         on_event({"type": "step", "text": step_label(call, lines, found)})
                 except tools.ToolError as err:
-                    refused_write = call["name"] not in read_tools.NAMES
+                    refused_write = call["name"] not in read_tools.NAMES | {PLAN_TOOL["name"]}
                     bad = bad or refused_write
                     feedback.append({"type": "tool_result", "tool_use_id": call["id"], "content": str(err), "is_error": True})
-                    if on_event and refused_write:
+                    if on_event and refused_write and call["name"] != ASK_TOOL["name"]:
                         on_event({"type": "step", "text": REFUSED_STEP})
         else:
             text = result["text"].strip()
@@ -480,6 +622,32 @@ def propose(complete, week, catalog, rebalancer_sessions, request, context, hist
                 on_event({"type": "reset"})
 
         bad_rounds += bad
+        if asking is not None:
+            # AC-17: stop here; the answer carries this same request on, draft and caps included.
+            return {
+                "status": "asking",
+                "reply": asking["question"],
+                "question": asking["question"],
+                "options": asking["options"],
+                "calls": [],
+                "after": None,
+                "changes": [],
+                "resume": _plain(
+                    {
+                        "ask_id": asking["id"],
+                        "messages": messages + [{"role": "assistant", "content": result["content"]}],
+                        "feedback": feedback,
+                        "allowed": allowed,
+                        "user_units": user_units,
+                        "applied": applied,
+                        "bad_rounds": bad_rounds,
+                        "spent": spent,
+                        "steps_used": _step + 1,
+                        "originals": {w.isoformat(): state for w, state in weeks.original.items()},
+                        "drafts": {w.isoformat(): state for w, state in weeks.draft.items()},
+                    }
+                ),
+            }
         if bad_rounds >= MAX_BAD_ROUNDS:
             return _failed(GAVE_UP)
         if spent >= limits["max_cost_usd"]:

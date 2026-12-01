@@ -2510,7 +2510,7 @@ a.recent-row:hover {
 .exercise-header-row,
 .exercise-row {
   display: grid;
-  grid-template-columns: 1fr 210px 100px 70px;
+  grid-template-columns: minmax(120px, 1fr) 190px 90px 190px;
   align-items: center;
   gap: 12px;
   padding: 11px 22px;
@@ -3004,6 +3004,23 @@ a.recent-row:hover {
   color: var(--accent);
 }
 
+/* DS-09: the coach's to-do list while it works. Its own words, so it reads as
+   a plain list, apart from the app-written ✓ steps below it. */
+.msg-live-plan {
+  margin: 0 0 8px;
+  padding: 6px 10px 6px 26px;
+  border-left: 2px solid var(--accent);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-tertiary);
+  white-space: normal;
+}
+
+.msg-live-plan li.done {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
 .msg-steps {
   margin-bottom: 6px;
   white-space: normal;
@@ -3424,4 +3441,246 @@ a.recent-row:hover {
 
 .effort-panel .explain {
   margin-top: 12px;
+}
+
+/* DS-10: the proposal card is only the decision; its change list folds when long. */
+.proposal-fold summary {
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.msg-note-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* DS-11: pick exercises from a compact list; set tracking stays folded away. */
+.exercise-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+
+.exercise-pick select {
+  max-width: 120px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.exercise-add {
+  padding: 11px 22px;
+}
+
+.exercise-add select {
+  max-width: 180px;
+}
+
+.set-log-fold {
+  border-top: 1px solid var(--divider-row);
+}
+
+.set-log-fold summary {
+  padding: 12px 22px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.set-log-optional {
+  margin-left: 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.set-log-start {
+  padding: 0 22px 14px;
+}
+
+/* DS-12: workouts outside the plan, and moving between activities. */
+.day-workout {
+  display: block;
+  padding: 2px 4px;
+}
+
+.activity-nav {
+  display: flex;
+  gap: 8px;
+}
+
+/* DS-13: the goal strip above the week, and its setup in the Coach panel. */
+.goal-strip {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.goal-strip.invite {
+  border-color: rgba(196, 248, 42, 0.35);
+}
+
+.goal-main {
+  flex: 2;
+  min-width: 0;
+}
+
+.goal-block {
+  flex: 1;
+  min-width: 120px;
+}
+
+.goal-title {
+  margin: 2px 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.goal-sub {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.goal-bar {
+  height: 4px;
+  margin-top: 8px;
+  border-radius: 4px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.goal-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.goal-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  position: relative;
+}
+
+.goal-edit summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.goal-edit-form {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 320px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.goal-edit-form label,
+.goal-typed label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.goal-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 14px;
+  margin-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.goal-q {
+  margin: 0;
+  font-weight: 600;
+}
+
+.goal-why {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.goal-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.goal-option {
+  padding: 6px 12px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.goal-option:hover,
+.goal-option.keep {
+  border-color: var(--accent);
+}
+
+.goal-typed {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.goal-typed .fld.text {
+  flex: 1;
+  min-width: 0;
+}
+
+.goal-setup-foot {
+  display: flex;
+  gap: 12px;
+}
+
+.goal-review {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.goal-review dt {
+  color: var(--text-muted);
+}
+
+.goal-review dd {
+  margin: 0;
+}
+
+.goal-notes {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: var(--text-secondary);
 }

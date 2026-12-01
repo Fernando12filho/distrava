@@ -1,0 +1,138 @@
+"""Phone Activities list (DS-17) and run page (DS-18), M5 #47."""
+
+import re
+from datetime import date, datetime, time, timedelta
+
+import pytest
+
+from app import create_app
+
+
+@pytest.fixture()
+def phone(engine):
+    return create_app({"TESTING": True, "ENGINE": engine, "LAYOUT": "phone"}).test_client()
+
+
+def _monday(d):
+    return d - timedelta(days=d.weekday())
+
+
+def _at(d, hour=8):
+    return datetime.combine(d, time(hour, 0))
+
+
+def _run(make_activity, day, km=5.0, key="r"):
+    start = _at(day)
+    return make_activity(
+        start_time=start, end_time=start + timedelta(minutes=30), distance_meters=km * 1000,
+        dedup_key=f"Run|{key}|{day}", source_id=f"{key}-{day}",
+    )
+
+
+def _lift(make_activity, day, hr=91.0):
+    start = _at(day, 18)
+    return make_activity(
+        activity_type="TraditionalStrengthTraining", start_time=start, end_time=start + timedelta(minutes=33),
+        duration_seconds=1980, distance_meters=0.0, avg_hr=hr, max_hr=120.0, elevation_gain_meters=None,
+        dedup_key=f"Gym|{day}", source_id=f"gym-{day}",
+    )
+
+
+# DS-17
+def test_activities_has_filter_chips(phone, make_activity):
+    _run(make_activity, date.today())
+
+    html = phone.get("/activities").get_data(as_text=True)
+
+    chips = re.findall(r'class="p-chip[^"]*"[^>]*href="([^"]+)"', html)
+    assert any("type=Run" in href for href in chips)
+    assert any("type=Gym" in href for href in chips)
+
+
+def test_activities_are_grouped_by_week(phone, make_activity):
+    this_monday = _monday(date.today())
+    _run(make_activity, this_monday, key="a")
+    _run(make_activity, this_monday - timedelta(days=7), key="b")
+    _run(make_activity, this_monday - timedelta(days=21), key="c")
+
+    html = phone.get("/activities").get_data(as_text=True)
+    groups = re.findall(r'<h2 class="p-group">\s*([^<]+?)\s*</h2>', html)
+
+    assert len(groups) == 3
+    assert groups[0].startswith("This week")
+    assert groups[1].startswith("Last week")
+
+
+def test_a_run_row_shows_distance_and_a_lift_row_shows_heart_rate(phone, make_activity):
+    today = date.today()
+    _run(make_activity, today, km=5.02)
+    _lift(make_activity, today, hr=91.0)
+
+    html = phone.get("/activities").get_data(as_text=True)
+    nums = re.findall(r'<span class="p-row-num">\s*(.*?)\s*</span>', html, re.S)
+
+    assert any("km" in n for n in nums)
+    assert any("91" in n and "bpm" in n for n in nums)
+
+
+def test_activities_page_has_no_desktop_table(phone, make_activity):
+    _run(make_activity, date.today())
+
+    html = phone.get("/activities").get_data(as_text=True)
+
+    assert "table-header-row" not in html
+
+
+# DS-18
+def test_run_page_shows_six_stats(phone, make_activity):
+    run = _run(make_activity, date.today())
+
+    html = phone.get(f"/activities/{run.id}").get_data(as_text=True)
+
+    assert len(re.findall(r"data-stat=", html)) == 6
+
+
+def test_run_page_shows_one_chart_at_a_time(phone, make_activity):
+    run = _run(make_activity, date.today())
+
+    html = phone.get(f"/activities/{run.id}").get_data(as_text=True)
+
+    assert re.findall(r'data-chart="(\w+)"', html) == ["pace", "hr", "elev"]
+    for canvas in ("paceChart", "hrChart", "elevChart"):
+        assert f'id="{canvas}"' in html
+
+
+def test_run_page_goes_back_to_activities_and_walks_to_neighbours(phone, make_activity):
+    today = date.today()
+    _run(make_activity, today - timedelta(days=1), key="old")
+    run = _run(make_activity, today, key="new")
+
+    html = phone.get(f"/activities/{run.id}").get_data(as_text=True)
+
+    assert 'href="/activities"' in html
+    assert 'data-nav="older"' in html
+
+
+def test_run_page_asks_how_hard_it_was(phone, make_activity):
+    run = _run(make_activity, date.today())
+
+    html = phone.get(f"/activities/{run.id}").get_data(as_text=True)
+
+    assert "How hard was the whole session?" in html
+    assert f'action="/activities/{run.id}/effort"' in html
+
+
+def test_a_lift_has_no_chart_switch(phone, make_activity):
+    lift = _lift(make_activity, date.today())
+
+    html = phone.get(f"/activities/{lift.id}").get_data(as_text=True)
+
+    assert "data-chart=" not in html
+    assert "How hard was the whole session?" in html
+
+
+def test_phone_activity_pages_have_at_most_two_decimals(phone, make_activity):
+    run = _run(make_activity, date.today(), km=5.0234567)
+
+    for path in ("/activities", f"/activities/{run.id}"):
+        assert not re.search(r"\d\.\d{3,}", phone.get(path).get_data(as_text=True)), path

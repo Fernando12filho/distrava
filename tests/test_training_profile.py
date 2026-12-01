@@ -20,6 +20,7 @@ def test_parses_every_field():
         "goal": "Run a marathon, no hurry, and gain a little weight",
         "years_running": 6,
         "years_lifting": 0,
+        "avoid": None,
     }
 
 

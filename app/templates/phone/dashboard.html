@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Today{% endblock %}
+{% block phone_head %}
+  <div class="p-eyebrow">{{ today.strftime('%A · %b') }} {{ today.day }}</div>
+  <h1 class="p-title">Today</h1>
+{% endblock %}
+
+{% set status_labels = {"planned": "Planned", "done": "Done", "partial": "Partial", "skipped": "Skipped", "moved": "Moved"} %}
+
+{% block content %}
+{% if has_data %}
+
+{# DS-16: Today leads with what's planned today, then the goal. #}
+<section class="p-card p-today">
+  <div class="p-label">Planned today</div>
+  {% if today_sessions %}
+    {% for s in today_sessions %}
+    <a class="p-today-session" data-today-session href="{{ url_for('coach.board_page', session=s.id) }}">
+      <span class="p-dot kind-{{ s.kind }}"></span>
+      <div class="p-row-main">
+        <div class="p-today-focus">{{ s.focus }}</div>
+        <div class="p-row-sub">{{ s.kind_label }}{% if s.summary %} · {{ s.summary }}{% elif s.exercises %} · {{ s.exercises|length }} exercise{{ 's' if s.exercises|length != 1 }}{% endif %}</div>
+      </div>
+      {% if s.kind != 'rest' %}<span class="p-tag st-{{ s.status }}">{{ status_labels[s.status] }}</span>{% endif %}
+    </a>
+    {% endfor %}
+    <a class="p-btn p-btn-block" href="{{ url_for('coach.board_page') }}">Open your week</a>
+  {% else %}
+    <p class="p-muted">Nothing planned today.</p>
+    <a class="p-btn p-btn-primary p-btn-block" href="{{ url_for('coach.board_page') }}">Plan your week</a>
+  {% endif %}
+</section>
+
+{% if goal %}
+<a class="p-card p-goal" data-goal-strip href="{{ url_for('coach.board_page') }}">
+  <div class="p-label">Training for</div>
+  <div class="p-goal-text">{{ goal.summary }}</div>
+  {% if goal.block %}
+  <div class="p-bar"><i style="width:{{ '%.2f'|format(goal.block.week / goal.block.weeks * 100) }}%"></i></div>
+  <div class="p-goal-meta"><span>Week {{ goal.block.week }} of {{ goal.block.weeks }}</span><span>until {{ goal.ends_on.strftime('%b %d') }}</span></div>
+  {% endif %}
+</a>
+{% endif %}
+
+<div class="p-tiles">
+  <div class="p-card p-tile">
+    <div class="p-label">Week · distance</div>
+    <div class="p-big">{{ '%.2f'|format(weekly_distance_value) }}<small>{{ dist_unit }}</small></div>
+    {% if weekly_distance_delta is not none %}<div class="p-row-sub">{{ '▲' if weekly_distance_delta >= 0 else '▼' }} {{ '%.1f'|format(weekly_distance_delta|abs) }}% vs last week</div>{% endif %}
+  </div>
+  <div class="p-card p-tile">
+    <div class="p-label">Week · time</div>
+    <div class="p-big">{{ weekly_duration_hours|int }}:{{ '%02d'|format(((weekly_duration_hours % 1) * 60)|int) }}<small>h</small></div>
+    <div class="p-row-sub">{{ weekly_count }} workout{{ 's' if weekly_count != 1 }}</div>
+  </div>
+</div>
+
+<h2 class="p-section">Training calendar <small>Last 5 weeks</small></h2>
+<section class="p-card">
+  <div class="p-cal-head"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+  <div class="p-cal">
+    {% for _ in range(calendar_start.weekday()) %}<span class="pad"></span>{% endfor %}
+    {% for day in calendar %}
+    <span class="l{{ day.level }}{{ ' today' if day.date == today }}" title="{{ day.date.strftime('%b') }} {{ day.date.day }}"></span>
+    {% endfor %}
+    {% for _ in range(6 - today.weekday()) %}<span class="future"></span>{% endfor %}
+  </div>
+</section>
+
+<h2 class="p-section">Weekly volume <small>{{ weekly_volume_unit_label }}</small></h2>
+<section class="p-card"><div class="p-chart"><canvas id="weekly-volume-chart"></canvas></div></section>
+
+<h2 class="p-section">Latest <a class="p-link" href="{{ url_for('main.activity_list') }}">All</a></h2>
+<div class="p-rows">
+  {% for a in recent[:3] %}
+  <a class="p-row" href="{{ url_for('main.activity_detail', activity_id=a.id) }}">
+    <span class="p-dot" style="background:{{ a.dot }}"></span>
+    <div class="p-row-main"><div class="p-row-title">{{ a.type }}</div><div class="p-row-sub">{{ a.date }} · {{ a.dur }}</div></div>
+    <span class="p-row-num">{{ a.dist }}</span>
+    <span class="p-chev" aria-hidden="true">›</span>
+  </a>
+  {% endfor %}
+</div>
+
+{% else %}
+<div class="p-empty">
+  <div class="p-empty-title">Nothing imported yet</div>
+  <p class="p-muted">Your Today screen fills in once you import training data: an Apple Health export, or .gpx and .csv files. Everything is read on this phone.</p>
+  <a class="p-btn p-btn-primary p-btn-block" href="{{ url_for('main.import_page') }}">Import data</a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if has_data %}
+<script src="{{ url_for('static', filename='dashboard.js') }}"></script>
+<script>
+  initWeeklyVolumeChart(
+    "weekly-volume-chart",
+    {{ range(1, weekly_volume|length + 1) | list | tojson }}.map((n) => "W" + n),
+    {{ weekly_volume | tojson }},
+    "{{ dist_unit }}"
+  );
+</script>
+{% endif %}
+{% endblock %}

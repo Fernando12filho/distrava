@@ -1,0 +1,51 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    {# viewport-fit=cover: the page paints under the notch and home bar; the
+       safe-area insets in phone.css keep content clear of them. #}
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{% block title %}DISTRAVA{% endblock %}</title>
+    {# style.css carries the fonts, tokens and the desktop components that
+       screens without a phone design yet still use. #}
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='phone.css') }}" />
+    <script src="{{ url_for('static', filename='chart.js') }}"></script>
+  </head>
+  <body class="phone">
+    {# DS-15: a large title per page; screens without a phone design show their desktop title here. #}
+    <header class="p-head">
+      {% block phone_head %}
+      <div class="p-head-fallback">{% block topbar_left %}{% block page_title %}{% endblock %}{% endblock %}</div>
+      <div class="p-head-actions">{% block topbar_right %}{% endblock %}</div>
+      {% endblock %}
+    </header>
+
+    <main class="p-body {% block scroll_area_class %}{% endblock %}">
+      {% block content %}{% endblock %}
+    </main>
+
+    {# DS-14: bottom tabs replace the sidebar. Anything not under the first three is under More. #}
+    {% set endpoint = request.endpoint or '' %}
+    {% set active_tab = 'today' if endpoint == 'main.dashboard'
+        else 'activities' if endpoint in ('main.activity_list', 'main.activity_detail')
+        else 'coach' if endpoint.startswith('coach.')
+        else 'more' %}
+    {% macro tab(name, url, label, icon) %}
+      <a href="{{ url }}" data-tab="{{ name }}"{% if active_tab == name %} aria-current="page"{% endif %}{% if name == 'coach' and coach_busy %} data-busy title="The coach is working"{% endif %} class="p-tab">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ icon | safe }}</svg>
+        <span>{{ label }}</span>
+      </a>
+    {% endmacro %}
+    <nav class="p-tabs" data-phone-tabs aria-label="Sections">
+      {{ tab('today', url_for('main.dashboard'), 'Today', '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>') }}
+      {{ tab('activities', url_for('main.activity_list'), 'Activities', '<path d="M3 12h4l3-7 4 14 3-7h4"/>') }}
+      {{ tab('coach', url_for('coach.board_page'), 'Coach', '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>') }}
+      {{ tab('more', url_for('main.more_page'), 'More', '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>') }}
+    </nav>
+
+    <script src="{{ url_for('static', filename='forms.js') }}"></script>
+    <script src="{{ url_for('static', filename='collapse.js') }}"></script>
+    {% block scripts %}{% endblock %}
+  </body>
+</html>

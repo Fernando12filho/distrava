@@ -67,6 +67,10 @@
           <div><div class="field-label">Years lifting</div><div class="field-help">0 if under a year · newer lifters tend to misjudge reps in reserve (RULE-LOAD-03)</div></div>
           <input class="fld" type="number" min="0" max="80" step="1" name="years_lifting" value="{{ profile.years_lifting if profile and profile.years_lifting is not none else '' }}" />
         </div>
+        <div class="field-row">
+          <div><div class="field-label">Anything to avoid</div><div class="field-help">what hurts or should be left out · the coach plans around it, it can't give injury advice</div></div>
+          <textarea class="fld text" maxlength="300" rows="2" name="avoid">{{ profile.avoid if profile and profile.avoid else '' }}</textarea>
+        </div>
       </div>
     </section>
 
@@ -124,7 +128,7 @@
   <form id="wipe-form" method="post" action="{{ url_for('main.settings_wipe') }}"></form>
 
   <section class="card" id="ai">
-    <div class="card-header"><div><div class="title">AI coach</div><div class="card-subtitle">Anthropic · your own API key, kept in the macOS keychain · the only data that ever leaves this machine</div></div></div>
+    <div class="card-header"><div><div class="title">AI coach</div><div class="card-subtitle">{% if config.LAYOUT == 'phone' %}Anthropic · your own API key, kept in the iOS Keychain on this phone · the only data that ever leaves this phone{% else %}Anthropic · your own API key, kept in the macOS keychain · the only data that ever leaves this machine{% endif %}</div></div></div>
     {% if ai.message %}<p class="ai-message">{{ ai.message }}</p>{% endif %}
     <div class="field-rows">
       <div class="field-row">
@@ -161,7 +165,7 @@
     </div>
     <div class="about-right">
       <span class="status-dot"></span>
-      <span class="topbar-meta">Your data never leaves this machine</span>
+      <span class="topbar-meta">Your data never leaves this {{ 'phone' if config.LAYOUT == 'phone' else 'machine' }}</span>
     </div>
   </section>
 

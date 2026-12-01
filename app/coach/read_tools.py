@@ -29,6 +29,13 @@ READ_TOOLS = [
         },
     },
     {
+        "name": "get_goals",
+        "description": "What the user is training for: their goal, how far along its block of weeks is, their "
+        "training profile, and which facts they haven't given yet.",
+        "strict": True,
+        "input_schema": {"type": "object", "properties": {}, "required": [], "additionalProperties": False},
+    },
+    {
         "name": "check_plan",
         "description": "Run the app's Week check on your draft: spacing clashes (new ones are yours to fix), "
         "hard runs against the suggested number, and this week's running distance against recent weeks.",
@@ -156,6 +163,25 @@ def past(args, sources):
     return history.summary(rows["activities"], rows["sessions"], rows["logged_sets"], start, end, sources["units"])
 
 
+PROFILE_FACTS = ("runs_per_week", "gym_days_per_week", "usual_run_meters", "years_running", "years_lifting", "avoid")
+NO_GOAL = "No goal set yet. Don't assume one: plan from what the user asks, or suggest they set a goal on the Coach page."
+
+
+def goals(sources):
+    known = sources.get("goals")
+    if known is None:
+        raise ToolError("Goals can't be read here.")
+    profile = {k: round(v, 2) if isinstance(v, float) else v for k, v in (known.get("profile") or {}).items() if v is not None}
+    found = {
+        "goal": known.get("goal"),
+        "profile": profile,
+        "not_set": [fact for fact in PROFILE_FACTS if fact not in profile],
+    }
+    if found["goal"] is None:
+        found["note"] = NO_GOAL
+    return found
+
+
 def _json(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True)
 
@@ -170,6 +196,8 @@ def run(call, sources):
         if sources.get("history") is None:
             raise ToolError("History can't be read here.")
         return _json(past(args, sources))
+    if name == "get_goals":
+        return _json(goals(sources))
     if name == "search_exercises":
         return _json(exercises(args, sources.get("catalog") or {}))
     if name == "search_rules":

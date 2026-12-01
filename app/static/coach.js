@@ -84,9 +84,13 @@ function swapCoachLayout(html, url, { scrollThread = false } = {}) {
   current.replaceWith(fresh);
   fresh.querySelector(".coach-board").scrollTop = boardScroll;
   const panelBody = fresh.querySelector(".coach-panel-body");
-  if (scrollThread && panelBody) panelBody.scrollTop = panelBody.scrollHeight;
+  // The next setup question sits at the end of the panel, like a new message.
+  const atEnd = scrollThread || (panelBody && panelBody.querySelector(".goal-setup"));
+  if (atEnd && panelBody) panelBody.scrollTop = panelBody.scrollHeight;
   history.replaceState(null, "", url);
   initCoachBoard();
+  restoreDraft();
+  watchWorking();
   if (window.syncCollapsibles) window.syncCollapsibles();
 }
 
@@ -115,11 +119,17 @@ function showPendingMessage(form) {
   const steps = document.createElement("ul");
   steps.className = "msg-live-steps";
   steps.hidden = true;
+  // DS-09: the coach's own to-do list (update_plan), redrawn whole each time it
+  // changes; gone once the answer is saved, since it is only the loading state.
+  const plan = document.createElement("ol");
+  plan.className = "msg-live-plan";
+  plan.hidden = true;
   const live = document.createElement("span");
   live.textContent = "Coach is thinking…";
-  thinking.append(who, steps, live);
+  thinking.append(who, plan, steps, live);
   thread.append(question, thinking);
   textarea.value = "";
+  saveDraft("");
   growComposer(textarea);
   panelBody.scrollTop = panelBody.scrollHeight;
   let answering = false;
@@ -132,6 +142,16 @@ function showPendingMessage(form) {
         item.textContent = event.text;
         steps.append(item);
         steps.hidden = false;
+      } else if (event.type === "plan") {
+        plan.replaceChildren(
+          ...event.steps.map((step) => {
+            const item = document.createElement("li");
+            item.textContent = step.text;
+            item.classList.toggle("done", step.done);
+            return item;
+          }),
+        );
+        plan.hidden = false;
       } else if (event.type === "text") {
         if (!answering) {
           answering = true;
@@ -147,14 +167,17 @@ function showPendingMessage(form) {
       }
       panelBody.scrollTop = panelBody.scrollHeight;
     },
-    fail() {
+    fail(busy) {
       question.remove();
       thinking.remove();
       const note = document.createElement("span");
       note.className = "msg-note";
-      note.textContent = "Couldn't reach the coach. Nothing changed; your message is back in the box.";
+      note.textContent = busy
+        ? "The coach is still working on your last request. Your message is back in the box."
+        : "Couldn't reach the coach. Nothing changed; your message is back in the box.";
       thread.appendChild(note);
       textarea.value = text;
+      saveDraft(text);
       growComposer(textarea);
     },
   };
@@ -163,7 +186,41 @@ function showPendingMessage(form) {
 // A chat reads from its latest message, so a reload opens there, not at the top.
 function scrollThreadToEnd() {
   const panelBody = document.querySelector(".coach-panel-body");
-  if (panelBody && panelBody.querySelector(".coach-thread")) panelBody.scrollTop = panelBody.scrollHeight;
+  if (!panelBody || !panelBody.querySelector(".coach-thread, .goal-setup")) return;
+  panelBody.scrollTop = panelBody.scrollHeight;
+  // Text reflows when the font arrives, which would leave the end a few pixels short.
+  if (document.fonts && !scrollThreadToEnd.waited) {
+    scrollThreadToEnd.waited = true;
+    document.fonts.ready.then(scrollThreadToEnd);
+  }
+}
+
+// A half-written message survives dragging a session, changing week or opening
+// another page: everything but the text around it re-renders or reloads.
+const DRAFT_KEY = "coach-draft";
+
+function saveDraft(text) {
+  try {
+    if (text) sessionStorage.setItem(DRAFT_KEY, text);
+    else sessionStorage.removeItem(DRAFT_KEY);
+  } catch (error) {
+    // Storage can be blocked; the box then simply starts empty.
+  }
+}
+
+function restoreDraft() {
+  const textarea = document.querySelector(".composer textarea");
+  if (!textarea || textarea.value) return;
+  let draft = "";
+  try {
+    draft = sessionStorage.getItem(DRAFT_KEY) || "";
+  } catch (error) {
+    return;
+  }
+  if (draft) {
+    textarea.value = draft;
+    growComposer(textarea);
+  }
 }
 
 // DS-07: the message box fits what's typed; the CSS max-height caps it at about
@@ -177,6 +234,7 @@ function growComposer(textarea) {
 // sentence as it arrives, then swaps in the saved board when the coach is done.
 async function askStreaming(form, body, pending) {
   const response = await fetch(form.action, { method: "POST", body, headers: { Accept: "text/event-stream" } });
+  if (response.status === 409) throw new Error("busy");
   if (!response.ok || !(response.headers.get("content-type") || "").includes("text/event-stream")) {
     throw new Error(`ask failed: ${response.status}`);
   }
@@ -240,7 +298,7 @@ function initLiveForms() {
       form.classList.remove("is-saving");
       button.disabled = false;
       button.innerHTML = label;
-      if (pending) pending.fail();
+      if (pending) pending.fail(error.message === "busy");
       else document.getElementById("move-error").hidden = false;
     }
   });
@@ -256,6 +314,44 @@ function initLiveForms() {
   });
 
   document.addEventListener("input", (event) => {
-    if (event.target.matches(".composer textarea")) growComposer(event.target);
+    if (!event.target.matches(".composer textarea")) return;
+    growComposer(event.target);
+    saveDraft(event.target.value);
   });
+
+  restoreDraft();
+}
+
+// Coming back to the page while the coach works: follow its steps, then show
+// the saved answer, without a reload.
+let workingTimer = null;
+function watchWorking() {
+  clearTimeout(workingTimer);
+  const box = document.querySelector("[data-coach-working]");
+  if (!box) return;
+  workingTimer = setTimeout(async () => {
+    try {
+      const state = await (await fetch(box.dataset.workingUrl)).json();
+      if (!state.working) {
+        const page = await fetch(window.location.href);
+        swapCoachLayout(await page.text(), page.url, { scrollThread: true });
+        return;
+      }
+      const steps = box.querySelector(".msg-live-steps");
+      steps.replaceChildren(...state.steps.map((text) => Object.assign(document.createElement("li"), { textContent: text })));
+      steps.hidden = state.steps.length === 0;
+      const plan = box.querySelector(".msg-live-plan");
+      plan.replaceChildren(
+        ...state.plan.map((step) => {
+          const item = Object.assign(document.createElement("li"), { textContent: step.text });
+          item.classList.toggle("done", step.done);
+          return item;
+        }),
+      );
+      plan.hidden = state.plan.length === 0;
+    } catch (error) {
+      // A missed check is retried; the answer is saved either way.
+    }
+    watchWorking();
+  }, 1500);
 }

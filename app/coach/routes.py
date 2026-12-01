@@ -1,3 +1,4 @@
+import copy
 import json
 import queue
 import threading
@@ -9,14 +10,14 @@ from flask import Blueprint, Response, abort, current_app, jsonify, redirect, re
 from sqlalchemy import func
 
 from app import analytics
-from app.coach import agent, assistant, board, hard_sets, progression, rebalancer, rules, set_log, volume
+from app.coach import agent, assistant, board, goals, hard_sets, progression, rebalancer, rules, set_log, volume
 from app.coach import profile as coach_profile
 from app.coach import tools as coach_tools
 from app.coach.keystore import KeystoreUnavailable
 from app.coach.providers import ProviderError
 from app.coach.usage import call_cost, format_cost
-from app.coach.catalog import SESSION_TEMPLATES
-from app.coach.matcher import SESSION_ACTIVITY_TYPES, match_sessions
+from app.coach.catalog import ADDABLE_CATEGORIES, SESSION_TEMPLATES
+from app.coach.matcher import SESSION_ACTIVITY_TYPES, TICKED_STATUSES, match_sessions
 from app.coach.week import DAYS_PER_WEEK, week_start_for
 from app.models import (
     PLANNED_EFFORTS,
@@ -24,6 +25,7 @@ from app.models import (
     ActivityStream,
     CoachConversation,
     CoachExercise,
+    CoachGoal,
     CoachProposal,
     CoachSession,
     CoachSessionItem,
@@ -99,11 +101,25 @@ def _logged_view(item, units):
     ]
 
 
+def _locked_by_log(item):
+    """Logged sets protect an exercise, unless it's back to planned holding only untouched plan copies."""
+    if not item.logged_sets:
+        return False
+    untouched = all(
+        s.weight_kg is None and s.rir is None and s.reps == item.reps and s.duration_seconds == item.duration_seconds
+        for s in item.logged_sets
+    )
+    return not (item.session.status == "planned" and untouched)
+
+
 def _session_view(session, units):
     items = [
         {
             "id": item.id,
             "name": item.exercise.name,
+            "slug": item.exercise.slug,
+            "category": item.exercise.category,
+            "activity_type": item.exercise.activity_type,
             "muscle": item.exercise.muscle_group,
             "sets": item.sets,
             "reps": item.reps,
@@ -111,6 +127,7 @@ def _session_view(session, units):
             "distance_meters": item.distance_meters,
             "log_kind": _log_kind(item),
             "logged": _logged_view(item, units),
+            "locked": _locked_by_log(item),
         }
         for item in session.items
     ]
@@ -156,6 +173,7 @@ def _week_logged_sets(db, week_start):
     return [
         {"muscle_group": item.exercise.muscle_group, "rir": logged.rir, "session_id": session.id}
         for session in week.sessions
+        if session.status in TICKED_STATUSES
         for item in session.items
         for logged in item.logged_sets
     ]
@@ -175,7 +193,12 @@ def _z3_minutes(activity, stream, resting_hr, max_hr):
 
 def _rebalancer_session(session, day_offset, activity, stream, hr_profile):
     """Plain dict for the pure rebalancer; day_offset shifts last week's days negative."""
-    logged = [(item.exercise.muscle_group, s.rir) for item in session.items for s in item.logged_sets]
+    # Sets count only while the session stands as done; they're kept in case it's ticked again.
+    logged = (
+        [(item.exercise.muscle_group, s.rir) for item in session.items for s in item.logged_sets]
+        if session.status in TICKED_STATUSES
+        else []
+    )
     groups = {item.exercise.muscle_group for item in session.items} - {None, "none"}
     return {
         "id": session.id,
@@ -193,18 +216,15 @@ def _rebalancer_session(session, day_offset, activity, stream, hr_profile):
     }
 
 
-# The week plus last week's final days, which still count for spacing.
-_LOOKBACK_DAYS = 2
-
-
 def _rebalancer_week(db, week_start):
+    """The week plus last week's final days, which still count for spacing."""
     weeks = [(week_start, 0), (week_start - timedelta(days=DAYS_PER_WEEK), -DAYS_PER_WEEK)]
     sessions = []
     for start, offset in weeks:
         week = db.query(CoachWeek).filter_by(week_start=start).first()
         if week is None:
             continue
-        sessions += [s for s in week.sessions if offset == 0 or s.day_index >= DAYS_PER_WEEK - _LOOKBACK_DAYS]
+        sessions += [s for s in week.sessions if offset == 0 or s.day_index >= DAYS_PER_WEEK - rebalancer.LOOKBACK_DAYS]
     activity_ids = [s.matched_activity_id for s in sessions if s.matched_activity_id]
     activities = {a.id: a for a in db.query(Activity).filter(Activity.id.in_(activity_ids))} if activity_ids else {}
     streams = (
@@ -384,7 +404,10 @@ def _week_matches(db, week_start):
     week = db.query(CoachWeek).filter_by(week_start=week_start).first()
     if week is None:
         return {}, {}
-    sessions = [_session_view(s, "metric") for s in week.sessions]
+    # The weeks either side are included so a Sunday workout can stay with Sunday's session.
+    span = timedelta(days=DAYS_PER_WEEK)
+    around = db.query(CoachWeek).filter(CoachWeek.week_start.in_([week_start - span, week_start, week_start + span]))
+    sessions = [_session_view(s, "metric") for w in around for s in w.sessions]
     # A run logged a day off may belong to this week, and start_time is UTC
     # while matching uses local days, so look two days past each edge.
     window_start = datetime.combine(week_start - timedelta(days=2), datetime.min.time())
@@ -405,20 +428,55 @@ def _week_matches(db, week_start):
     return match_sessions(sessions, activities), {a["id"]: a for a in activities}
 
 
+def _suggestion_prompt(kind, candidates, session_date):
+    if kind == "match":
+        return "Import matches"
+    if kind == "link":
+        return "Link this workout?"
+    if len(candidates) > 1:
+        return "Which workout was this?"
+    workout_day = candidates[0]["start_time"].date()
+    if workout_day < session_date:
+        return "Done a day early?"
+    if workout_day > session_date:
+        return "Done a day late?"
+    return "Was this workout this session?"
+
+
+# DS-12: a workout the plan didn't include still shows on its day, so two on one day stay two.
+def _attach_day_workouts(db, days, sessions, week_start, units):
+    offered = {c["id"] for s in sessions if s["suggestion"] for c in s["suggestion"]["candidates"]}
+    linked = {
+        activity_id
+        for (activity_id,) in db.query(CoachSession.matched_activity_id).filter(CoachSession.matched_activity_id.isnot(None))
+    }
+    for day in days:
+        day["workouts"] = []
+    # start_time is UTC while days are local, hence a day of margin each side.
+    window_start = datetime.combine(week_start - timedelta(days=1), datetime.min.time())
+    window_end = window_start + timedelta(days=DAYS_PER_WEEK + 2)
+    rows = db.query(Activity).filter(Activity.start_time >= window_start, Activity.start_time < window_end)
+    for activity in sorted(rows, key=lambda a: a.start_time):
+        local_day = activity.local_start_time.date()
+        index = (local_day - week_start).days
+        if 0 <= index < DAYS_PER_WEEK and activity.id not in linked and activity.id not in offered:
+            days[index]["workouts"].append(
+                {
+                    "label": board.activity_label(_activity_view(activity), units, local_day),
+                    "url": url_for("main.activity_detail", activity_id=activity.id),
+                }
+            )
+
+
 def _attach_matches(db, sessions, week_start, units):
     results, activities = _week_matches(db, week_start)
     for session in sessions:
         result = results.get(session["id"])
         if result:
             candidates = [activities[i] for i in result["activity_ids"]]
-            if result["kind"] == "match":
-                prompt = "Import matches"
-            elif len(candidates) > 1:
-                prompt = "Which import was this?"
-            else:
-                prompt = "Was this import this session?"
             session["suggestion"] = {
-                "prompt": prompt,
+                "prompt": _suggestion_prompt(result["kind"], candidates, session["date"]),
+                "action": "Link" if result["kind"] == "link" else "Confirm",
                 "candidates": [
                     {"id": a["id"], "label": board.activity_label(a, units, session["date"])} for a in candidates
                 ],
@@ -490,22 +548,238 @@ def _coach_view(db, week_start, sessions, days, units):
                 for state in sorted((s for s in after.values() if s), key=lambda s: s["position"])
                 if state["day_index"] == day["index"]
             ]
+    applied = latest if latest is not None and _undoable(db, latest) else None
     return {
+        "working": _working().snapshot(),
         "pending": pending,
-        "applied": latest if latest is not None and _undoable(db, latest) else None,
-        "stale": latest if latest is not None and latest.status == "stale" else None,
         "thread": [
             {
+                "id": p.id,
                 "request": p.request,
                 "reply": p.reply,
                 "note": _THREAD_NOTES.get(p.status),
                 "steps": p.steps or [],
+                # AC-17: option buttons only while the coach is still waiting.
+                "options": p.question["options"] if p.question and p.resume else [],
+                "ask_url": url_for("coach.ask_coach", week=p.week.week_start.isoformat()),
+                # DS-10: Undo lives beside the answer it undoes, so no card has to stay on the board.
+                "undo_id": p.id if applied is not None and p.id == applied.id else None,
                 # #43: the chat is the same on every week, so a message from another week says which.
                 "week_label": None if p.week.week_start == week_start else f"Week of {p.week.week_start:%b %d}",
             }
             for p in (conversation.proposals if conversation else [])
         ],
     }
+
+
+# --- goal (UC-17, AC-21): the app's own questions, never a model call -----------------
+
+
+def _current_goal(db):
+    return db.query(CoachGoal).filter_by(replaced=False).order_by(CoachGoal.id.desc()).first()
+
+
+def goal_strip(db, today):
+    """The goal line shown outside the Coach page (phone Today, DS-16)."""
+    goal = _current_goal(db)
+    if goal is None:
+        return None
+    return {
+        "summary": goal.summary,
+        "ends_on": goal.ends_on,
+        "block": goals.block(goal.starts_on, goal.ends_on, today),
+    }
+
+
+def _goal_facts(goal, today):
+    """The goal as the coach is told it (AC-22); None when there isn't one."""
+    if goal is None:
+        return None
+    return {
+        "summary": goal.summary,
+        "bigger": goal.bigger,
+        "starts_on": goal.starts_on.isoformat(),
+        "ends_on": goal.ends_on.isoformat() if goal.ends_on else None,
+        "block": goals.block(goal.starts_on, goal.ends_on, today),
+    }
+
+
+def _setup_known(db, profile):
+    return {
+        "goal": profile.goal if profile else None,
+        "runs_per_week": profile.runs_per_week if profile else None,
+        "gym_days_per_week": profile.gym_days_per_week if profile else None,
+        "has_runs": db.query(Activity.id).filter(Activity.activity_type == "Run").first() is not None,
+    }
+
+
+def _goal_view(db, today, units):
+    goal = _current_goal(db)
+    profile = db.query(TrainingProfile).first()
+    answers = dict(goal.answers or {}) if goal else {}
+    asking = goal is None or goal.setup_open
+    question = goals.next_question(answers, _setup_known(db, profile)) if asking else None
+    block = goals.block(goal.starts_on, goal.ends_on, today) if goal else None
+    skipped = [q for q, value in answers.items() if value is None and q != "focus_weeks"]
+    return {
+        "state": "none" if goal is None else "ended" if block and block["ended"] else "set",
+        "summary": goal.summary if goal else None,
+        "bigger": goal.bigger if goal else None,
+        "ends_on": goal.ends_on if goal else None,
+        "block": block,
+        "question": question,
+        # The last screen of setup: what the coach will work from.
+        "review": goal is not None and goal.setup_open and question is None,
+        "skipped": len(skipped),
+        "has_workouts": db.query(Activity.id).first() is not None,
+        "profile": profile,
+        "usual_run": _distance_label(profile.usual_run_meters, units) if profile and profile.usual_run_meters else None,
+        "distance_unit": analytics.convert_distance(0.0, units)[1],
+        "min_date": today.isoformat(),
+    }
+
+
+def _back_to_board(today):
+    try:
+        week_start = board.parse_week_param(request.form.get("week"), today)
+    except ValueError:
+        week_start = week_start_for(today)
+    return redirect(_board_url(week_start), code=303)
+
+
+def _profile_row(db):
+    profile = db.query(TrainingProfile).first()
+    if profile is None:
+        profile = TrainingProfile()
+        db.add(profile)
+    return profile
+
+
+@bp.route("/goal/answers", methods=["POST"])
+def answer_goal_question():
+    db = get_db()
+    today = date.today()
+    goal = _current_goal(db)
+    profile = db.query(TrainingProfile).first()
+    answers = dict(goal.answers or {}) if goal else {}
+    expected = goals.next_question(answers, _setup_known(db, profile))
+    question = request.form.get("question", "")
+    # Only the question on screen: a stale page can't overwrite a later answer.
+    if expected is None or question != expected["id"] or (goal is not None and not goal.setup_open):
+        abort(400)
+
+    if request.form.get("skip"):
+        if expected["required"]:
+            abort(400)
+        answers[question] = None
+    else:
+        units = _get_units(db.query(UserSettings).first())
+        try:
+            value = goals.parse_answer(question, request.form, units, today)
+        except ValueError:
+            abort(400)
+        # Answers are stored as JSON, which has no date.
+        answers[question] = value.isoformat() if hasattr(value, "isoformat") else value
+        if question == "want":
+            if value == "own":
+                answers["want_text"] = goals.own_text(request.form)
+            goal = CoachGoal(summary=goals.summary(answers), starts_on=today)
+            db.add(goal)
+        elif question == "race_date":
+            goal.ends_on = value
+        elif question == "focus_weeks":
+            goal.ends_on = goals.focus_end(goal.starts_on, value) if value else None
+        elif question == "bigger":
+            goal.bigger = value
+        elif question == "days":
+            target = _profile_row(db)
+            target.runs_per_week, target.gym_days_per_week = value["runs"], value["gym"]
+        elif question == "usual_run":
+            _profile_row(db).usual_run_meters = value
+        elif question == "experience":
+            target = _profile_row(db)
+            for field, years in value.items():
+                if years is not None:
+                    setattr(target, field, years)
+        elif question == "avoid":
+            _profile_row(db).avoid = value
+    goal.answers = answers
+    goal.summary = goals.summary(answers)
+    db.commit()
+    return _back_to_board(today)
+
+
+@bp.route("/goal/setup/close", methods=["POST"])
+def close_goal_setup():
+    db = get_db()
+    goal = _current_goal(db)
+    if goal is None:
+        abort(400)
+    goal.setup_open = False
+    db.commit()
+    return _back_to_board(date.today())
+
+
+@bp.route("/goal", methods=["POST"])
+def edit_goal():
+    db = get_db()
+    today = date.today()
+    goal = _current_goal(db)
+    if goal is None:
+        abort(404)
+    summary = (request.form.get("summary") or "").strip()
+    bigger = (request.form.get("bigger") or "").strip()
+    raw_end = (request.form.get("ends_on") or "").strip()
+    try:
+        ends_on = date.fromisoformat(raw_end) if raw_end else None
+    except ValueError:
+        abort(400)
+    if not summary or len(summary) > goals.MAX_TEXT or len(bigger) > goals.MAX_TEXT or (ends_on and ends_on < today):
+        abort(400)
+    goal.summary, goal.bigger, goal.ends_on = summary, bigger or None, ends_on
+    # The words are the user's now; setup answers no longer rewrite them.
+    goal.answers = {**(goal.answers or {}), "want": "own", "want_text": summary}
+    db.commit()
+    return _back_to_board(today)
+
+
+# When a block has ended: the old goal is kept as history and setup starts again.
+@bp.route("/goal/next", methods=["POST"])
+def next_goal():
+    db = get_db()
+    goal = _current_goal(db)
+    if goal is None:
+        abort(400)
+    goal.replaced = True
+    db.commit()
+    return _back_to_board(date.today())
+
+
+def _catalog_entries(db):
+    return [
+        {
+            "slug": e.slug,
+            "name": e.name,
+            "category": e.category,
+            "muscle_group": e.muscle_group,
+            "equipment": e.equipment,
+            "activity_type": e.activity_type,
+        }
+        for e in db.query(CoachExercise).filter(CoachExercise.slug.isnot(None))
+    ]
+
+
+# DS-11: the plan is which exercises; these are the only choices a slot can take.
+def _attach_exercise_choices(db, session):
+    catalog = _catalog_entries(db)
+    in_session = [e["slug"] for e in session["exercises"]]
+    for item in session["exercises"]:
+        item["swap_groups"] = board.exercise_choices(catalog, (item["category"],), item["activity_type"], exclude=in_session)
+    categories = ADDABLE_CATEGORIES.get(session["kind"], ())
+    session["add_groups"] = board.exercise_choices(catalog, categories, None, exclude=in_session) if categories else []
+    session["log_open"] = request.args.get("log") == "1" or any(
+        s["weight"] != "" or s["rir"] != "" for e in session["exercises"] for s in e["logged"]
+    )
 
 
 @bp.route("/")
@@ -527,12 +801,22 @@ def board_page():
     today_sessions = today_plan(db, today, units)
     week_end = week_start + timedelta(days=DAYS_PER_WEEK - 1)
     days = board.build_week_view(week_start, today, sessions)
+    _attach_day_workouts(db, days, sessions, week_start, units)
     coach = _coach_view(db, week_start, sessions, days, units)
+    goal = _goal_view(db, today, units)
+    plan_week = None
+    if goal["state"] == "set" and not coach["pending"] and not coach["working"] and _first_changeable_day(week_start, today) < DAYS_PER_WEEK:
+        started = week_start <= today and today.weekday() > 0
+        plan_week = "Plan the rest of this week" if started else "Plan this week"
+    if selected:
+        _attach_exercise_choices(db, selected)
 
     return render_template(
         "coach.html",
         days=days,
         coach=coach,
+        goal=goal,
+        plan_week=plan_week,
         week_start=week_start,
         week_number=week_start.isocalendar()[1],
         range_label=f"{week_start:%b %d} – {week_end:%b %d, %Y}",
@@ -603,9 +887,9 @@ def add_session():
     return redirect(_board_url(week_start, session.id), code=303)
 
 
-# A finished gym session starts out as its plan, set by set, for the user to
-# correct. Once anything is logged it's never refilled, so going back to
-# "planned" and done again keeps what was entered (and any set removed).
+# DS-11: tracking sets is optional, so nothing is created until asked. It then
+# starts as the plan, set by set, for the user to correct; once anything is
+# logged it's never refilled, so what was entered (or removed) stays.
 def _fill_logged_sets(session):
     if session.kind != "gym" or any(item.logged_sets for item in session.items):
         return
@@ -716,9 +1000,13 @@ def undo_ease(week):
         abort(400)
     for item_id, values in (coach_week.eased_snapshot or {}).items():
         item = db.get(CoachSessionItem, int(item_id))
-        if item is not None:
-            for field, value in values.items():
-                setattr(item, field, value)
+        if item is None:
+            continue
+        eased = progression.scale_item({**_plan_of(item), **values}, coach_week.eased_factor)
+        for field, original in values.items():
+            # A value that no longer equals the eased one was changed since: it's the user's now.
+            if getattr(item, field) == eased.get(field):
+                setattr(item, field, original)
     coach_week.eased_factor = None
     coach_week.eased_snapshot = None
     db.commit()
@@ -851,6 +1139,13 @@ def _week_parts(db, proposal):
     return parts
 
 
+def _profile_facts(profile):
+    if profile is None:
+        return {}
+    facts = {f: getattr(profile, f) for f in (*coach_profile.FIELDS, "usual_run_meters")}
+    return {k: round(v, 2) if isinstance(v, float) else v for k, v in facts.items() if v is not None}
+
+
 def _proposal_context(db, week, today, units):
     check = _week_check(db, week.week_start, today)
     profile = db.query(TrainingProfile).first()
@@ -858,7 +1153,8 @@ def _proposal_context(db, week, today, units):
         "week_start": week.week_start,
         "today": today,
         "units": units,
-        "profile": {f: getattr(profile, f) for f in coach_profile.FIELDS if getattr(profile, f) is not None} if profile else {},
+        "profile": _profile_facts(profile),
+        "goal": _goal_facts(_current_goal(db), today),
         "week_check": [f"{c['text']} ({', '.join(c['sessions'])}; {c['rule']})" for c in check["conflicts"]],
         "distance": _distance_inputs(db, week.week_start, today),
     }
@@ -902,6 +1198,7 @@ def _history_loader(db):
                     {"date": day, "muscle_group": item.exercise.muscle_group, "rir": logged.rir, "session_id": s.id}
                     for item in s.items
                     for logged in item.logged_sets
+                    if s.status in TICKED_STATUSES
                 ]
         return {"activities": activities, "sessions": sessions, "logged_sets": logged_sets}
 
@@ -920,6 +1217,59 @@ def _research():
         return None
 
 
+class _Working:
+    """The coach request in progress, if any, so a page opened mid-request can show it
+    and a second request can't replace the first. Kept in memory on purpose: a restart
+    ends any request, so this can never go stale."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._current = None
+
+    def start(self, message, week_start):
+        with self._lock:
+            if self._current is not None:
+                return False
+            self._current = {"request": message, "week": week_start.isoformat(), "steps": [], "plan": []}
+            return True
+
+    def note(self, event):
+        with self._lock:
+            if self._current is None:
+                return
+            if event["type"] == "step":
+                self._current["steps"].append(event["text"])
+            elif event["type"] == "plan":
+                self._current["plan"] = event["steps"]
+
+    def finish(self):
+        with self._lock:
+            self._current = None
+
+    def snapshot(self):
+        with self._lock:
+            return copy.deepcopy(self._current)
+
+
+def _working():
+    return current_app.extensions.setdefault("coach_working", _Working())
+
+
+# DS-22: on the phone the Coach tab pulses on every page while a request runs,
+# so leaving the Coach page never hides that the coach is still working.
+@bp.app_context_processor
+def coach_busy():
+    if current_app.config.get("LAYOUT") != "phone":
+        return {}
+    return {"coach_busy": _working().snapshot() is not None}
+
+
+@bp.route("/working")
+def coach_working():
+    found = _working().snapshot()
+    return jsonify({"working": found is not None, **(found or {})})
+
+
 @bp.route("/weeks/<week>/ask", methods=["POST"])
 def ask_coach(week):
     db = get_db()
@@ -935,6 +1285,24 @@ def ask_coach(week):
     chosen = assistant.provider()
     if chosen is None:
         return redirect(_board_url(week_start), code=303)
+    working = _working()
+    if not working.start(message, week_start):
+        abort(409)
+    try:
+        return _ask_coach(db, message, week_start, chosen, working)
+    except BaseException:
+        working.finish()
+        raise
+
+
+def _ask_coach(db, message, week_start, chosen, working):
+    # AC-17: when the coach is waiting on a question, this message is the answer
+    # and continues that request, in the week it was asked from.
+    waiting_on = _open_question(db)
+    resume = None
+    if waiting_on is not None:
+        resume, waiting_on.resume = waiting_on.resume, None
+        week_start = waiting_on.week.week_start
 
     coach_week = db.query(CoachWeek).filter_by(week_start=week_start).first()
     if coach_week is None:
@@ -968,16 +1336,26 @@ def ask_coach(week):
         def record(event):
             if event["type"] == "step":
                 steps.append(event["text"])
+            working.note(event)
             on_event(event)
 
         try:
-            readers = {"load_week": _week_loader(db, today), "rules": research, "history": _history_loader(db)}
+            readers = {
+                "load_week": _week_loader(db, today),
+                "rules": research,
+                "history": _history_loader(db),
+                "goals": {"goal": context["goal"], "profile": context["profile"]},
+            }
             result = agent.propose(
-                complete, state, catalog, check["sessions"], message, context, history, readers, on_event=record if on_event else None
+                complete, state, catalog, check["sessions"], message, context, history, readers,
+                on_event=record if on_event else None, resume=resume,
             )
         except ProviderError as err:
             result = {"status": "failed", "reply": str(err), "calls": [], "after": None, "changes": []}
-        _save_proposal(db, coach_week, conversation, message, result, steps or None)
+        try:
+            _save_proposal(db, coach_week, conversation, message, result, steps or None)
+        finally:
+            working.finish()
 
     if "text/event-stream" in request.headers.get("Accept", ""):
         return _event_stream(run, _board_url(week_start))
@@ -999,12 +1377,22 @@ def _event_stream(run, done_url):
             events.put(None)
 
     def frames():
+        # Started on the first read, once Flask hands this stream its own copy of the
+        # request context: the worker then never shares the database session with it.
+        # The server always reads the first event, so this runs even if the page has gone.
         threading.Thread(target=work, daemon=True).start()
         while (event := events.get()) is not None:
             yield f"data: {json.dumps(event)}\n\n"
         yield f"data: {json.dumps({'type': 'done', 'url': done_url})}\n\n"
 
     return Response(stream_with_context(frames()), mimetype="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+
+def _open_question(db):
+    """The proposal whose question the coach is still waiting on, if any."""
+    conversation = _active_conversation(db)
+    latest = conversation.proposals[-1] if conversation and conversation.proposals else None
+    return latest if latest is not None and latest.resume else None
 
 
 def _save_proposal(db, coach_week, conversation, message, result, steps):
@@ -1022,7 +1410,10 @@ def _save_proposal(db, coach_week, conversation, message, result, steps):
             conversation=conversation,
             request=message,
             reply=result["reply"],
-            status=result["status"],
+            # A question is the coach speaking, shown with its options while `resume` is set.
+            status="answer" if result["status"] == "asking" else result["status"],
+            question={"question": result["question"], "options": result["options"]} if result["status"] == "asking" else None,
+            resume=result.get("resume"),
             calls=result["calls"],
             changes=result["changes"],
             before=before,
@@ -1181,10 +1572,8 @@ def set_status(session_id):
     if status not in USER_STATUSES:
         abort(400)
     session.status = status
-    if status in ("done", "partial"):
-        _fill_logged_sets(session)
-    if status == "planned":
-        # Back to planned frees the activity so the matcher can offer it again.
+    if status in ("planned", "skipped"):
+        # A session that didn't happen can't hold a workout; the matcher can offer it again.
         session.matched_activity_id = None
     db.commit()
     return redirect(_board_url(session.week.week_start, session.id), code=303)
@@ -1200,9 +1589,9 @@ def confirm_match(session_id):
     results, _activities = _week_matches(db, session.week.week_start)
     if activity_id is None or activity_id not in results.get(session.id, {}).get("activity_ids", []):
         abort(400)
-    session.status = "done"
+    if session.status not in TICKED_STATUSES:
+        session.status = "done"
     session.matched_activity_id = activity_id
-    _fill_logged_sets(session)
     db.commit()
     return redirect(_board_url(session.week.week_start, session.id), code=303)
 
@@ -1241,10 +1630,66 @@ def delete_item(item_id):
     item = db.get(CoachSessionItem, item_id)
     if item is None:
         abort(404)
+    # Editing the plan never changes what was logged (plan.md §4).
+    if _locked_by_log(item):
+        abort(400)
     session = item.session
     db.delete(item)
     db.commit()
     return redirect(_board_url(session.week.week_start, session.id), code=303)
+
+
+@bp.route("/items/<int:item_id>/swap", methods=["POST"])
+def swap_item(item_id):
+    db = get_db()
+    item = db.get(CoachSessionItem, item_id)
+    if item is None:
+        abort(404)
+    new = db.query(CoachExercise).filter_by(slug=request.form.get("exercise", "")).first()
+    # The same limits the coach's swap_exercise has: the matcher pairs by activity type.
+    if (
+        item.session.status != "planned"
+        or _locked_by_log(item)
+        or new is None
+        or new.id == item.exercise_id
+        or new.category != item.exercise.category
+        or new.activity_type != item.exercise.activity_type
+    ):
+        abort(400)
+    # Copies of the old exercise's plan would otherwise be logged under the new one.
+    item.logged_sets.clear()
+    item.exercise = new
+    db.commit()
+    return redirect(_board_url(item.session.week.week_start, item.session_id), code=303)
+
+
+@bp.route("/sessions/<int:session_id>/items", methods=["POST"])
+def add_item(session_id):
+    db = get_db()
+    session = _get_session(db, session_id)
+    new = db.query(CoachExercise).filter_by(slug=request.form.get("exercise", "")).first()
+    if (
+        session.status != "planned"
+        or new is None
+        or new.activity_type is not None
+        or new.category not in ADDABLE_CATEGORIES.get(session.kind, ())
+    ):
+        abort(400)
+    # No sets or reps: a volume has to come from the user or a rule, never a default here.
+    session.items.append(CoachSessionItem(exercise=new, position=len(session.items)))
+    db.commit()
+    return redirect(_board_url(session.week.week_start, session.id), code=303)
+
+
+@bp.route("/sessions/<int:session_id>/log", methods=["POST"])
+def start_set_log(session_id):
+    db = get_db()
+    session = _get_session(db, session_id)
+    if session.kind != "gym" or session.status not in TICKED_STATUSES:
+        abort(400)
+    _fill_logged_sets(session)
+    db.commit()
+    return redirect(_board_url(session.week.week_start, session.id) + "&log=1", code=303)
 
 
 def _get_set(db, set_id):
