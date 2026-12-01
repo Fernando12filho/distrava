@@ -22,6 +22,7 @@ from sqlalchemy import and_, func, or_
 from app import analytics, parser, training_rules
 from app.coach import assistant
 from app.coach import profile as training_profile
+from app.coach.week import week_start_for
 from app.models import Activity, ActivityStream, BestEffort, CoachSession, TrainingProfile, UserSettings
 
 bp = Blueprint("main", __name__)
@@ -101,9 +102,15 @@ def _activity_row(activity, units="metric"):
     dist_value, dist_unit = analytics.convert_distance(activity.distance_meters, units) if activity.distance_meters else (None, None)
     pace_seconds = _avg_pace_seconds(activity)
     pace_value, _pace_unit = analytics.convert_pace(pace_seconds, units) if pace_seconds is not None else (None, None)
+    local_day = activity.local_start_time.date()
     return {
         "id": activity.id,
         "date": activity.local_start_time.strftime("%b %d"),
+        # The phone list groups rows by week (DS-17).
+        "week_start": local_day - timedelta(days=local_day.weekday()),
+        "week_end": local_day + timedelta(days=6 - local_day.weekday()),
+        "day": activity.local_start_time.strftime("%a"),
+        "category": cat["category"],
         "type": cat["label"],
         "dot": cat["dot"],
         "dist": f"{dist_value:.1f} {dist_unit}" if dist_value is not None else "—",
@@ -205,6 +212,8 @@ def activity_list():
 
     return render_template(
         "activity_list.html",
+        this_week_start=week_start_for(date.today()),
+        last_week_start=week_start_for(date.today()) - timedelta(days=7),
         rows=rows,
         total=total,
         page=page,

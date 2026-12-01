@@ -16,6 +16,10 @@ body.phone {
   -webkit-text-size-adjust: 100%;
 }
 
+/* The status bar has no native background once the title bar is hidden;
+   without this, scrolled content shows behind the clock. */
+body.phone::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: var(--bg-base); z-index: 30; }
+
 /* DS-15: large titles with a mono eyebrow */
 .p-head { padding: 14px 16px 6px; }
 .p-eyebrow { font: 11px var(--font-mono); letter-spacing: 0.14em; color: var(--text-muted); text-transform: uppercase; }
@@ -86,6 +90,43 @@ body.phone {
 
 .p-empty { padding-top: 40px; }
 .p-empty-title { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+
+/* DS-17: Activities */
+.p-chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px 4px; padding: 0 16px; scrollbar-width: none; }
+.p-chips::-webkit-scrollbar { display: none; }
+.p-chip { flex: none; min-height: 36px; padding: 0 14px; border-radius: 20px; border: 1px solid var(--border-strong-2); font-size: 14px; color: var(--text-secondary); display: inline-flex; align-items: center; text-decoration: none; }
+.p-chip.on { background: var(--text-primary); border-color: var(--text-primary); color: #0b0b0f; font-weight: 600; }
+.p-group { font: 11px var(--font-mono); letter-spacing: 0.12em; color: var(--text-muted); text-transform: uppercase; margin: 18px 2px 8px; font-weight: 400; }
+.p-pager { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 18px; }
+
+/* DS-18: a run */
+.p-back { color: var(--accent); font-size: 16px; min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; margin-left: -2px; }
+.p-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.p-stats > div { background: var(--surface); padding: 12px; min-width: 0; }
+.p-stats b { display: block; font: 500 19px var(--font-mono); margin-top: 4px; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.p-stats b small { font-size: 11px; color: var(--text-muted); margin-left: 2px; font-weight: 400; }
+.p-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--surface-input); border: 1px solid var(--border); border-radius: 10px; padding: 3px; gap: 3px; margin-bottom: 12px; }
+.p-seg button { min-height: 34px; border: none; border-radius: 7px; background: none; color: var(--text-secondary); font: 500 13px var(--font-ui); position: relative; }
+.p-seg button.on { background: var(--surface-2); color: var(--text-primary); }
+.p-chart[hidden] { display: none; }
+.p-chart-empty { display: flex; align-items: center; justify-content: center; height: 100%; margin: 0; }
+.p-zones { display: flex; height: 12px; border-radius: 6px; overflow: hidden; }
+.p-zones i { display: block; height: 100%; }
+.p-zone-legend { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px 10px; font: 11px var(--font-mono); color: var(--text-secondary); margin-top: 10px; }
+.p-zone-legend i { display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 5px; }
+.p-splits { width: 100%; border-collapse: collapse; font: 13px var(--font-mono); font-variant-numeric: tabular-nums; }
+.p-splits th { font: 10px var(--font-mono); letter-spacing: 0.12em; color: var(--text-muted); text-align: left; font-weight: 400; padding: 0 0 8px; }
+.p-splits td { padding: 7px 0; border-top: 1px solid var(--divider); }
+.p-splits td:first-child { width: 32px; color: var(--text-secondary); }
+.p-splits td:nth-child(2) { width: 42%; padding-right: 12px; }
+.p-splits th:last-child, .p-splits td:last-child { text-align: right; }
+.p-split-bar { height: 6px; border-radius: 3px; background: var(--dot-run); opacity: 0.7; }
+.p-split-bar.fastest { background: var(--accent); opacity: 1; }
+.p-accent { color: var(--accent); }
+/* The shared effort panel, sized for a thumb. */
+.p-effort .effort-scale { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.p-effort .effort-step { min-height: 44px; }
+.p-effort .effort-step .effort-label { display: none; }
 
 /* DS-24: More */
 .p-foot { display: flex; gap: 8px; align-items: center; font: 11px var(--font-mono); color: var(--text-muted); margin: 28px 4px 0; }
