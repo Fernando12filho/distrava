@@ -383,9 +383,9 @@
       <header>
         <span class="mid">M5</span>
         <h2>On your phone</h2>
-        <p class="summary">Distrava runs on your iPhone from the same Python code, with phone-made screens. iOS first; Android once iOS works.</p>
+        <p class="summary">Distrava runs on your iPhone from the same Python code, with phone-made screens. iOS first; Android once iOS works. MVP (2026-12-01): on your phone through TestFlight, your history on it, workouts from Apple Health arriving by themselves, your choice of AI.</p>
         <div class="progress"><span style="width:20%"></span></div>
-        <span class="count">1 / 5 done</span>
+        <span class="count">2 / 10 done</span>
       </header>
       <ul>
         <li class="item st-done">
@@ -398,15 +398,40 @@
           <span class="feature">Phone layouts, separate from desktop</span>
           <span class="notes">Own templates and CSS for the phone, chosen when the phone app asks; first dashboard, activity, Coach (board as a day list, chat full screen), from a design mock first. 2026-12-01: clickable mockup <code>design_handoff_distrava/DISTRAVA Phone.mockup.html</code>, all 11 proposals approved (DS-14 … DS-24). Built so far: the phone shell (bottom tabs, large titles, no native title bar), Today, More, Activities (chips, rows by week) and a run (stats grid, one chart at a time, zones bar, splits, best efforts, effort); and Coach (Week / Chat switch, days as a list, a bottom sheet per session with status, move, easy/hard, exercises, effort and set logging, week check and hard sets in one line, full-screen chat with streaming, the Coach tab pulsing on every page while the coach works). Screens without a phone design (Import, Records, Settings) open inside the shell. Not on the phone yet: the run&#x27;s route map; set logging works but has no phone design · #47</span>
         </li>
+        <li class="item st-done">
+          <span class="chip st-done">Done</span>
+          <span class="feature">Your API key on the phone</span>
+          <span class="notes">2026-12-01: in the iOS Keychain (save, read back after a restart, remove — checked on the simulator), trusted certificates bundled for the coach&#x27;s HTTPS call, the real coach instead of the spike&#x27;s fake one · #49</span>
+        </li>
         <li class="item st-in_progress">
           <span class="chip st-in_progress">In progress</span>
-          <span class="feature">Runs on your own iPhone</span>
-          <span class="notes">✅ 2026-12-01: your API key in the iOS Keychain (save, read back after a restart, remove — checked on the simulator), trusted certificates bundled for the coach&#x27;s HTTPS call, the real coach instead of the spike&#x27;s fake one (#49). Still to do: import <code>export.zip</code> from the Files app or share sheet, install on your phone (free Apple ID: reinstall every 7 days; developer account: TestFlight)</span>
+          <span class="feature">MVP 1. On your iPhone through TestFlight, updates arrive by themselves</span>
+          <span class="notes">Apple Developer Program (you), a release script on the Mac: build number, archive, automatic signing with an App Store Connect API key, upload; internal testing, no App Review. 2026-12-01: <code>scripts/release_ios.py</code> and <code>docs/ios-release.md</code> ready; the app builds for a real iPhone (unsigned check, 94 MB); app ID now <code>io.github.fernando12filho.distrava</code>; MIT licence added. Waiting on your enrolment for the first upload · #51</span>
         </li>
         <li class="item st-todo">
           <span class="chip st-todo">Not started</span>
-          <span class="feature">Read Apple Health directly</span>
-          <span class="notes">HealthKit bridge: new workouts appear without exporting; the conversion to the importer&#x27;s shape is pure Python and tested with simulated records</span>
+          <span class="feature">MVP 2. Your history on the phone, once</span>
+          <span class="notes">Drop a copy of <code>fitness.db</code> in the app&#x27;s folder (Finder / Files); the phone becomes the home of your data · #52</span>
+        </li>
+        <li class="item st-todo">
+          <span class="chip st-todo">Not started</span>
+          <span class="feature">MVP 3a. Apple Health: new workouts on open and pull-to-refresh</span>
+          <span class="notes">HealthKit bridge, pure conversion tested with simulated records, same duplicate key as <code>export.zip</code> imports · #53</span>
+        </li>
+        <li class="item st-todo">
+          <span class="chip st-todo">Not started</span>
+          <span class="feature">MVP 3b. Apple Health in the background: workouts arrive before you open the app</span>
+          <span class="notes">HealthKit background delivery; after 3a works · #54</span>
+        </li>
+        <li class="item st-todo">
+          <span class="chip st-todo">Not started</span>
+          <span class="feature">MVP 4. Choose your AI: Claude, GPT, an OpenAI-compatible endpoint or a local model</span>
+          <span class="notes">Key per provider in the keychain; research whether account sign-in is officially offered first; subscriptions the legitimate way through #33 (MCP) · #55</span>
+        </li>
+        <li class="item st-todo">
+          <span class="chip st-todo">Not started</span>
+          <span class="feature">Open source: MIT licence, README, no personal data in the repo</span>
+          <span class="notes">#56</span>
         </li>
         <li class="item st-todo">
           <span class="chip st-todo">Not started</span>
@@ -437,7 +462,8 @@
         <tr><td><span class="chip st-todo">Not started</span></td><td>Board columns (Projects kanban): the token has no <code>project</code> scope — run <code>gh auth refresh -s project</code> outside the jail, then I can move cards</td><td class="muted">you</td></tr>
         <tr><td><span class="chip st-done">Done</span></td><td>Review the phone mockup (open <code>design_handoff_distrava/DISTRAVA Phone.mockup.html</code>): approve, change or drop P1–P11</td><td class="muted">you — all approved 2026-12-01</td></tr>
         <tr><td><span class="chip st-todo">Not started</span></td><td>Android, when we get there: accept Google&#x27;s Android SDK licence (Briefcase asks on <code>briefcase create android</code>)</td><td class="muted">you</td></tr>
-        <tr><td><span class="chip st-todo">Not started</span></td><td>Before the app goes on your own iPhone: free Apple ID (reinstall every 7 days) or the $99/year developer account (TestFlight)?</td><td class="muted">you</td></tr>
+        <tr><td><span class="chip st-done">Done</span></td><td>Before the app goes on your own iPhone: free Apple ID or the $99/year developer account?</td><td class="muted">you — developer account, 2026-12-01</td></tr>
+        <tr><td><span class="chip st-next">Next</span></td><td>Enrol in the Apple Developer Program; then create an App Store Connect API key and the app record (steps in <code>docs/ios-release.md</code>)</td><td class="muted">you</td></tr>
         <tr><td><span class="chip st-done">Done</span></td><td>Issues #7 and #9: add them to this plan</td><td class="muted">you — added to M1 and M2</td></tr>
         <tr><td><span class="chip st-done">Done</span></td><td>Push branch <code>coach-board</code> — already merged into <code>main</code>, which is pushed</td><td class="muted">—</td></tr>
       </table>

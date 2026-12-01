@@ -48,6 +48,9 @@ your machine: no accounts, no subscriptions, no cloud.
 | Personal facts (sex, birth year) are set only by you. Your training profile (runs per week, gym days, split, goal, experience) can be set by you or created and changed by the AI coach — with your confirmation | [Y] 2026-10-20 |
 | Focus now: Distrava on your phone (M5) with what already works, iOS first; Android waits. The phone app runs the same Python code (Briefcase), no rewrite | [Y] 2026-12-01 |
 | Phone and desktop layouts are kept separate: same routes, data and coach, but the phone gets its own templates and CSS with its own positions and UI; desktop pages are not squeezed to fit | [Y] 2026-12-01 |
+| The phone is the home of your data; the Mac app becomes a development tool, with no two-way sync for now | [Y] 2026-12-01 |
+| Builds reach your phone through TestFlight (Apple Developer Program); workouts arrive from Apple Health by themselves, in the background too, as part of the MVP | [Y] 2026-12-01 |
+| Open source under the MIT licence | [Y] 2026-12-01 |
 
 ## 3. Roadmap
 
@@ -132,14 +135,19 @@ _Spec: `Distrava Coach — Use Cases, Decisions & Test Plan.md`. Resumed 2026-10
 | ⬜ | 12. Connect your own AI agent (MCP) | #33 |
 
 ### M5 — On your phone
-_Distrava runs on your iPhone from the same Python code, with phone-made screens. iOS first; Android once iOS works._
+_Distrava runs on your iPhone from the same Python code, with phone-made screens. iOS first; Android once iOS works. MVP (2026-12-01): on your phone through TestFlight, your history on it, workouts from Apple Health arriving by themselves, your choice of AI._
 
 | Status | Feature | Notes |
 |---|---|---|
 | ✅ | Spike: the app runs inside an iPhone app | 2026-12-01, iOS simulator (iPhone 17): Briefcase packages `app/` unchanged; a small shell (`mobile/distrava`) starts Flask on the phone's own 127.0.0.1 and shows it in a web view. On a copy of your data the dashboard is up 2.3 s after launch; both run charts draw; the coach streams sentence by sentence. App 100 MB (Python 50, libraries 19, system modules 28, Distrava 0.9). Spike-only: a fake coach, and a start-page/probe option for checking without tapping · #46 |
 | 🔨 | Phone layouts, separate from desktop | Own templates and CSS for the phone, chosen when the phone app asks; first dashboard, activity, Coach (board as a day list, chat full screen), from a design mock first. 2026-12-01: clickable mockup `design_handoff_distrava/DISTRAVA Phone.mockup.html`, all 11 proposals approved (DS-14 … DS-24). Built so far: the phone shell (bottom tabs, large titles, no native title bar), Today, More, Activities (chips, rows by week) and a run (stats grid, one chart at a time, zones bar, splits, best efforts, effort); and Coach (Week / Chat switch, days as a list, a bottom sheet per session with status, move, easy/hard, exercises, effort and set logging, week check and hard sets in one line, full-screen chat with streaming, the Coach tab pulsing on every page while the coach works). Screens without a phone design (Import, Records, Settings) open inside the shell. Not on the phone yet: the run's route map; set logging works but has no phone design · #47 |
-| 🔨 | Runs on your own iPhone | ✅ 2026-12-01: your API key in the iOS Keychain (save, read back after a restart, remove — checked on the simulator), trusted certificates bundled for the coach's HTTPS call, the real coach instead of the spike's fake one (#49). Still to do: import `export.zip` from the Files app or share sheet, install on your phone (free Apple ID: reinstall every 7 days; developer account: TestFlight) |
-| ⬜ | Read Apple Health directly | HealthKit bridge: new workouts appear without exporting; the conversion to the importer's shape is pure Python and tested with simulated records |
+| ✅ | Your API key on the phone | 2026-12-01: in the iOS Keychain (save, read back after a restart, remove — checked on the simulator), trusted certificates bundled for the coach's HTTPS call, the real coach instead of the spike's fake one · #49 |
+| 🔨 | MVP 1. On your iPhone through TestFlight, updates arrive by themselves | Apple Developer Program (you), a release script on the Mac: build number, archive, automatic signing with an App Store Connect API key, upload; internal testing, no App Review. 2026-12-01: `scripts/release_ios.py` and `docs/ios-release.md` ready; the app builds for a real iPhone (unsigned check, 94 MB); app ID now `io.github.fernando12filho.distrava`; MIT licence added. Waiting on your enrolment for the first upload · #51 |
+| ⬜ | MVP 2. Your history on the phone, once | Drop a copy of `fitness.db` in the app's folder (Finder / Files); the phone becomes the home of your data · #52 |
+| ⬜ | MVP 3a. Apple Health: new workouts on open and pull-to-refresh | HealthKit bridge, pure conversion tested with simulated records, same duplicate key as `export.zip` imports · #53 |
+| ⬜ | MVP 3b. Apple Health in the background: workouts arrive before you open the app | HealthKit background delivery; after 3a works · #54 |
+| ⬜ | MVP 4. Choose your AI: Claude, GPT, an OpenAI-compatible endpoint or a local model | Key per provider in the keychain; research whether account sign-in is officially offered first; subscriptions the legitimate way through #33 (MCP) · #55 |
+| ⬜ | Open source: MIT licence, README, no personal data in the repo | #56 |
 | ⬜ | Android | Same code; needs Google's Android SDK licence accepted by you, then Health Connect for workouts |
 
 ## 4. Rules the app uses today, and where they come from
@@ -290,6 +298,7 @@ From the research file's open questions. Each is asked when its milestone starts
 | 2026-12-01 | Phone mockup approved (P1–P11 → DS-14 … DS-24). First slice built: the phone app asks for the phone layout and gets its own templates (`templates/phone/`, `phone.css`) while desktop pages stay exactly as they were; bottom tabs, large titles with the native bar hidden, Today (today's session first, then your goal, week, calendar, volume, latest) and More. Settings, Import and Records open inside the phone shell until they get their own design. Checked on the iOS simulator with a copy of your data |
 | 2026-12-01 | Phone layouts, rest of the approved mockup: Activities grouped by week (DS-17); a run with one chart at a time (DS-18); Coach with a Week / Chat switch, days as a list (DS-19), a bottom sheet for each session instead of drag and hover (DS-20), week check and hard sets folded into one line (DS-21), and a full-screen chat; while the coach works the Coach tab pulses on every page and the Week shows a banner (DS-22). The chat reuses the desktop's streaming code unchanged. All checked on the iOS simulator with a copy of your data |
 | 2026-12-01 | PR #48 opened into `dev` (iPhone app + phone layouts). Then the keychain bridge (#49): on the iPhone your API key lives in the iOS Keychain, for this device only and never in backups, through the same save / remove in Settings; errors refuse rather than save it anywhere else. The phone app now uses the real coach; Python on iOS has no list of trusted certificates, so one ships with the app (113 loaded). Checked on the simulator with a made-up key: saved, still there after a restart, removed. "Test connection" was not pressed, so no call was made. Settings on the phone says "iOS Keychain" and "this phone" |
+| 2026-12-01 | Your calls: the MVP is on your phone through TestFlight (Apple Developer Program), the phone is the home of your data, workouts arrive from Apple Health on their own, in the background too, and the code is MIT. Issues #51–#56. Step 1 ready on my side: a release script (tests, build, sign with an App Store Connect API key, upload; build number = UTC time) and the setup guide `docs/ios-release.md`; the app builds for a real iPhone; the app ID moved from a placeholder to `io.github.fernando12filho.distrava`. Note: the repo is public, and this log holds some of your health figures (to clean up under #56) |
 
 ## 8. Waiting on
 
@@ -311,6 +320,7 @@ From the research file's open questions. Each is asked when its milestone starts
 | ⬜ | Board columns (Projects kanban): the token has no `project` scope — run `gh auth refresh -s project` outside the jail, then I can move cards | you |
 | ✅ | Review the phone mockup (open `design_handoff_distrava/DISTRAVA Phone.mockup.html`): approve, change or drop P1–P11 | you — all approved 2026-12-01 |
 | ⬜ | Android, when we get there: accept Google's Android SDK licence (Briefcase asks on `briefcase create android`) | you |
-| ⬜ | Before the app goes on your own iPhone: free Apple ID (reinstall every 7 days) or the $99/year developer account (TestFlight)? | you |
+| ✅ | Before the app goes on your own iPhone: free Apple ID or the $99/year developer account? | you — developer account, 2026-12-01 |
+| ⏭ | Enrol in the Apple Developer Program; then create an App Store Connect API key and the app record (steps in `docs/ios-release.md`) | you |
 | ✅ | Issues #7 and #9: add them to this plan | you — added to M1 and M2 |
 | ✅ | Push branch `coach-board` — already merged into `main`, which is pushed | — |

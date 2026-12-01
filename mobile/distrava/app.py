@@ -93,5 +93,5 @@ class Distrava(toga.App):
 
 
 def main():
-    return Distrava(formal_name="Distrava", app_id="org.distrava.distrava")
+    return Distrava(formal_name="Distrava", app_id="io.github.fernando12filho.distrava")
 

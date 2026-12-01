@@ -2,10 +2,13 @@
 # `python run.py`; this file only matters to Briefcase.
 [tool.briefcase]
 project_name = "Distrava"
-bundle = "org.distrava"
+# App ID io.github.fernando12filho.distrava: unique on the App Store and fixed
+# once the App Store Connect record exists. A fork building its own app
+# changes this line.
+bundle = "io.github.fernando12filho"
 version = "0.1.0"
-license = "LicenseRef-Proprietary"
-license-files = ["mobile/LICENSE"]
+license = "MIT"
+license-files = ["LICENSE"]
 author = "Distrava"
 author_email = "noreply@example.com"
 

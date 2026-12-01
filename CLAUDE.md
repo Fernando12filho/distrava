@@ -22,6 +22,9 @@ shell in `mobile/distrava` uses Toga only to start Flask and show a web view.
 `app/` never imports Toga or Briefcase. Phone screens get their own templates
 and CSS, separate from desktop. Build output lives outside the iCloud-synced
 Desktop (`build` → `~/Developer/distrava-build`), or code signing fails.
+iPhone releases go to TestFlight with `scripts/release_ios.py`, run by the owner
+outside ai-jail; setup and secrets are in `docs/ios-release.md` (never the repo).
+The repo is public and MIT-licensed: keep personal data out of committed files.
 Dev-only tools (pytest, Playwright for `scripts/screenshots.py`) live in
 `requirements-dev.txt` and are never imported from `app/`;
 `tests/test_dev_only_deps.py` enforces it.

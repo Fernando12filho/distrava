@@ -1,0 +1,161 @@
+"""Build Distrava for iPhone and upload it to TestFlight (M5, #51).
+
+    python scripts/release_ios.py             # test, build, sign, upload
+    python scripts/release_ios.py --dry-run   # print the steps only
+
+Runs on the Mac, outside ai-jail: Xcode needs the login keychain and the
+network to sign and upload. Settings come from the environment, never from
+the repo; docs/ios-release.md explains each one.
+"""
+
+import argparse
+import os
+import plistlib
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+XCODE_DIR = ROOT / "build" / "distrava" / "ios" / "xcode"
+PROJECT = XCODE_DIR / "Distrava.xcodeproj"
+INFO_PLIST = XCODE_DIR / "Distrava" / "Distrava-Info.plist"
+OUT = ROOT / "build" / "release"
+REQUIRED = ("DISTRAVA_TEAM_ID", "ASC_KEY_ID", "ASC_ISSUER_ID")
+DOCS = "docs/ios-release.md"
+
+
+class ReleaseError(Exception):
+    pass
+
+
+def settings_from(env, home):
+    missing = [name for name in REQUIRED if not env.get(name)]
+    if missing:
+        raise ReleaseError(f"missing settings: {', '.join(missing)} (see {DOCS})")
+    key_id = env["ASC_KEY_ID"]
+    # Xcode's own default place for App Store Connect keys.
+    key_path = Path(env.get("ASC_KEY_PATH") or home / ".appstoreconnect" / "private_keys" / f"AuthKey_{key_id}.p8")
+    if not key_path.is_file():
+        raise ReleaseError(f"App Store Connect key not found: {key_path} (see {DOCS})")
+    return {"team_id": env["DISTRAVA_TEAM_ID"], "key_id": key_id, "issuer_id": env["ASC_ISSUER_ID"], "key_path": key_path}
+
+
+def build_number(now):
+    """App Store Connect refuses a build number it has seen; a UTC timestamp only grows
+    and also says when the build was made."""
+    return now.astimezone(timezone.utc).strftime("%Y%m%d%H%M")
+
+
+def export_options_plist(team_id):
+    return plistlib.dumps(
+        {
+            "method": "app-store-connect",
+            "destination": "upload",
+            "teamID": team_id,
+            "signingStyle": "automatic",
+            # The script sets the build number itself, so Xcode must not change it.
+            "manageAppVersionAndBuildNumber": False,
+        }
+    )
+
+
+def _auth(settings):
+    return [
+        "-allowProvisioningUpdates",
+        "-authenticationKeyPath", str(settings["key_path"]),
+        "-authenticationKeyID", settings["key_id"],
+        "-authenticationKeyIssuerID", settings["issuer_id"],
+    ]
+
+
+def xcode_commands(settings, project, archive, options, export_dir):
+    archive_cmd = [
+        "xcodebuild", "archive",
+        "-project", str(project),
+        "-scheme", "Distrava",
+        "-configuration", "Release",
+        "-destination", "generic/platform=iOS",
+        "-archivePath", str(archive),
+        f"DEVELOPMENT_TEAM={settings['team_id']}",
+        "CODE_SIGN_STYLE=Automatic",
+        *_auth(settings),
+    ]
+    upload_cmd = [
+        "xcodebuild", "-exportArchive",
+        "-archivePath", str(archive),
+        "-exportOptionsPlist", str(options),
+        "-exportPath", str(export_dir),
+        *_auth(settings),
+    ]
+    return archive_cmd, upload_cmd
+
+
+def ensure_build_link(root, target):
+    """Briefcase writes to <repo>/build; inside the iCloud-synced Desktop, Apple's
+    code signing rejects the file attributes iCloud adds, so build/ must point
+    outside it."""
+    link = root / "build"
+    if link.is_symlink():
+        return
+    if link.exists():
+        raise ReleaseError(
+            f"{link} is a real folder; on the iCloud-synced Desktop code signing fails. "
+            f"Remove it and run again: it becomes a link to {target} (see {DOCS})"
+        )
+    target.mkdir(parents=True, exist_ok=True)
+    link.symlink_to(target)
+
+
+def is_clean(porcelain_status):
+    return porcelain_status.strip() == ""
+
+
+def _run(command, dry_run):
+    print("$ " + " ".join(command), flush=True)
+    if not dry_run:
+        subprocess.run(command, cwd=ROOT, check=True)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--dry-run", action="store_true", help="print the steps without running them")
+    parser.add_argument("--skip-tests", action="store_true", help="don't run the test suite first")
+    args = parser.parse_args(argv)
+
+    try:
+        settings = settings_from(os.environ, Path.home())
+        ensure_build_link(ROOT, Path.home() / "Developer" / "distrava-build")
+    except ReleaseError as error:
+        sys.exit(f"release_ios: {error}")
+
+    status = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True).stdout
+    if not is_clean(status) and not args.dry_run:
+        sys.exit("release_ios: commit your changes first, so every build matches a commit")
+
+    number = build_number(datetime.now(timezone.utc))
+    archive = OUT / f"Distrava-{number}.xcarchive"
+    options = OUT / "ExportOptions.plist"
+    archive_cmd, upload_cmd = xcode_commands(settings, PROJECT, archive, options, OUT / f"export-{number}")
+    briefcase = [sys.executable, "-m", "briefcase"]
+
+    if not args.skip_tests:
+        _run([sys.executable, "-m", "pytest", "-q"], args.dry_run)
+    if not PROJECT.exists():
+        _run([*briefcase, "create", "iOS", "--no-input"], args.dry_run)
+    # -r: requirements too, so a changed dependency can't ship stale.
+    _run([*briefcase, "update", "iOS", "-r", "--no-input"], args.dry_run)
+    _run(["plutil", "-replace", "CFBundleVersion", "-string", number, str(INFO_PLIST)], args.dry_run)
+    if not args.dry_run:
+        OUT.mkdir(parents=True, exist_ok=True)
+        options.write_bytes(export_options_plist(settings["team_id"]))
+    _run(archive_cmd, args.dry_run)
+    _run(upload_cmd, args.dry_run)
+    if args.dry_run:
+        print("Dry run: nothing was built or uploaded.")
+    else:
+        print(f"Build {number} uploaded. TestFlight shows it after Apple's processing, usually 5–30 minutes.")
+
+
+if __name__ == "__main__":
+    main()
