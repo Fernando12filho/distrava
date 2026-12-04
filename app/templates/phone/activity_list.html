@@ -13,11 +13,14 @@
   {% endfor %}
 </nav>
 
+{# Each week is its own section so rows loaded later can join the week they belong to. #}
+<div class="p-weeks" data-weeks>
 {% set ns = namespace(week=None) %}
 {% for a in rows %}
   {% if a.week_start != ns.week %}
-    {% if ns.week is not none %}</div>{% endif %}
+    {% if ns.week is not none %}</div></section>{% endif %}
     {% set ns.week = a.week_start %}
+    <section class="p-week" data-week="{{ a.week_start.isoformat() }}">
     <h2 class="p-group">
       {{ 'This week · ' if a.week_start == this_week_start else 'Last week · ' if a.week_start == last_week_start else '' }}{{ a.week_start.strftime('%b') }} {{ a.week_start.day }} – {{ a.week_end.day if a.week_end.month == a.week_start.month else a.week_end.strftime('%b ') ~ a.week_end.day }}
     </h2>
@@ -34,16 +37,19 @@
     </span>
     <span class="p-chev" aria-hidden="true">›</span>
   </a>
-  {% if loop.last %}</div>{% endif %}
+  {% if loop.last %}</div></section>{% endif %}
 {% else %}
   <p class="p-muted">No activities match this filter.</p>
 {% endfor %}
+</div>
 
-{% if total_pages > 1 %}
-<nav class="p-pager" aria-label="Pages">
-  {% if page > 1 %}<a class="p-btn" href="{{ prev_href }}">Newer</a>{% else %}<span></span>{% endif %}
-  <span class="p-row-sub">{{ page }} / {{ total_pages }}</span>
-  {% if page < total_pages %}<a class="p-btn" href="{{ next_href }}">Older</a>{% else %}<span></span>{% endif %}
-</nav>
+{# Lazy loading: scrolling near this link fetches the next page and appends it.
+   Without JavaScript it is an ordinary link to that page. #}
+{% if page < total_pages %}
+<a class="p-btn p-btn-block p-load-more" href="{{ next_href }}" data-load-more>Older workouts</a>
 {% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='phone-activities.js') }}"></script>
 {% endblock %}
