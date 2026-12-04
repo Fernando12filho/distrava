@@ -11,6 +11,10 @@ body.phone {
   font: 15px/1.5 var(--font-ui);
   /* The page itself scrolls, as iOS expects; the tab bar is fixed over it. */
   min-height: 100dvh;
+  /* style.css fixes body at 100% for the desktop shell; at a fixed height the
+     bottom padding below doesn't lengthen the scroll, so the end of every long
+     page stayed under the tab bar. */
+  height: auto;
   padding: env(safe-area-inset-top) 0 calc(84px + env(safe-area-inset-bottom));
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
@@ -97,7 +101,7 @@ body.phone::before { content: ""; position: fixed; top: 0; left: 0; right: 0; he
 .p-chip { flex: none; min-height: 36px; padding: 0 14px; border-radius: 20px; border: 1px solid var(--border-strong-2); font-size: 14px; color: var(--text-secondary); display: inline-flex; align-items: center; text-decoration: none; }
 .p-chip.on { background: var(--text-primary); border-color: var(--text-primary); color: #0b0b0f; font-weight: 600; }
 .p-group { font: 11px var(--font-mono); letter-spacing: 0.12em; color: var(--text-muted); text-transform: uppercase; margin: 18px 2px 8px; font-weight: 400; }
-.p-pager { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 18px; }
+.p-load-more { margin-top: 18px; }
 
 /* DS-18: a run */
 .p-back { color: var(--accent); font-size: 16px; min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; margin-left: -2px; }

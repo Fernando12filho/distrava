@@ -75,6 +75,57 @@ def test_a_run_row_shows_distance_and_a_lift_row_shows_heart_rate(phone, make_ac
     assert any("91" in n and "bpm" in n for n in nums)
 
 
+def _runs_on_days(make_activity, count):
+    today = date.today()
+    for n in range(count):
+        _run(make_activity, today - timedelta(days=n), key=f"d{n}")
+
+
+def _load_more_href(html):
+    found = re.findall(r'<a[^>]*data-load-more[^>]*href="([^"]+)"|<a[^>]*href="([^"]+)"[^>]*data-load-more', html)
+    return [a or b for a, b in found]
+
+
+# Lazy loading: the phone list grows as you scroll instead of paging.
+def test_activities_end_with_a_link_that_loads_older_ones(phone, make_activity):
+    _runs_on_days(make_activity, 12)
+
+    first = phone.get("/activities").get_data(as_text=True)
+    last = phone.get("/activities?page=2").get_data(as_text=True)
+
+    assert [h.replace("&amp;", "&") for h in _load_more_href(first)] == ["/activities?page=2"]
+    assert _load_more_href(last) == []
+
+
+def test_loading_older_activities_keeps_the_filter(phone, make_activity):
+    _runs_on_days(make_activity, 12)
+
+    html = phone.get("/activities?type=Run").get_data(as_text=True)
+
+    (href,) = _load_more_href(html)
+    assert "type=Run" in href and "page=2" in href
+
+
+def test_each_week_group_names_its_week(phone, make_activity):
+    this_monday = _monday(date.today())
+    _run(make_activity, this_monday, key="a")
+    _run(make_activity, this_monday - timedelta(days=7), key="b")
+
+    html = phone.get("/activities").get_data(as_text=True)
+
+    assert re.findall(r'data-week="([\d-]+)"', html) == [
+        this_monday.isoformat(), (this_monday - timedelta(days=7)).isoformat()
+    ]
+
+
+def test_activities_page_has_no_page_numbers(phone, make_activity):
+    _runs_on_days(make_activity, 12)
+
+    html = phone.get("/activities").get_data(as_text=True)
+
+    assert "p-pager" not in html and "1 / 2" not in html
+
+
 def test_activities_page_has_no_desktop_table(phone, make_activity):
     _run(make_activity, date.today())
 

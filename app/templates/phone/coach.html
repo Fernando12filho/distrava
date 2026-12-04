@@ -498,7 +498,9 @@
   }
   window.addEventListener("load", () => { if (document.body.dataset.pane === "chat") pinChatToEnd(); });
   document.addEventListener("click", (event) => {
-    const target = event.target.closest("[data-pane]");
+    // <body> carries data-pane too, so without :not(body) every tap on the page
+    // matched here and was cancelled: tabs, Send and session links all went dead.
+    const target = event.target.closest("[data-pane]:not(body)");
     if (!target) return;
     event.preventDefault();
     setCoachPane(target.dataset.pane);
