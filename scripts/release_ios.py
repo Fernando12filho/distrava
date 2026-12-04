@@ -149,6 +149,13 @@ _HINTS = [
         f"again ({DOCS}). The archive is already built; only the export step needs rerunning.",
     ),
     (
+        # Seen 2026-12-04: required for the HealthKit entitlement even when the app only reads.
+        "Missing purpose string",
+        "Apple wants a sentence for a permission the app could ask for. Add the key Xcode names "
+        "above under [tool.briefcase.app.distrava.iOS.info] in pyproject.toml, commit, and run "
+        "this again; every build copies those settings into Info.plist.",
+    ),
+    (
         "No Accounts",
         f"Xcode has no Apple account: add it in Xcode → Settings → Accounts, or use an API key ({DOCS}).",
     ),

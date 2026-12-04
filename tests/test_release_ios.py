@@ -187,13 +187,27 @@ def test_the_entitlements_allow_reading_apple_health_in_the_background():
     assert entitlements["com.apple.developer.healthkit.background-delivery"] is True
 
 
-def test_the_app_says_why_it_reads_apple_health_and_never_asks_to_write():
+def test_the_app_says_why_it_reads_apple_health_and_that_it_never_writes():
+    # App Store Connect refuses an upload with the HealthKit entitlement unless
+    # both sentences are there, even for an app that only reads (found on the
+    # first Health build, 2026-12-04). iOS shows the update one only to apps
+    # that ask to write, which Distrava never does.
     import tomllib
 
     ios = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["briefcase"]["app"]["distrava"]["iOS"]
 
     assert "workouts" in ios["info"]["NSHealthShareUsageDescription"]
-    assert "NSHealthUpdateUsageDescription" not in ios["info"]
+    assert "never writes" in ios["info"]["NSHealthUpdateUsageDescription"]
+
+
+def test_a_missing_purpose_string_names_the_key_and_where_it_goes():
+    report = release_ios.explain_failure(
+        "error: exportArchive Missing purpose string in Info.plist. ... should contain a "
+        "NSHealthUpdateUsageDescription key with a user-facing purpose string\n"
+    )
+
+    assert "NSHealthUpdateUsageDescription" in report
+    assert "pyproject.toml" in report
 
 
 def test_every_build_carries_the_info_settings_from_pyproject(tmp_path):
