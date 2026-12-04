@@ -181,3 +181,92 @@ def test_scrolled_to_the_end_the_last_content_clears_the_tab_bar(browser, server
     tabs_top = page.evaluate("document.querySelector('.p-tabs').getBoundingClientRect().top")
 
     assert content_bottom <= tabs_top
+
+
+# Apple Health (M5 #53, DS-25) ---------------------------------------------------
+
+from simulated_export import Workout  # noqa: E402
+from simulated_healthkit import FakeHealthKit  # noqa: E402
+
+HEALTH_RUN = Workout("Run", datetime(2026, 11, 8, 10, 45), 48.5, km=8.03, avg_hr=151.0)
+HEALTH_LIFT = Workout("Strength", datetime(2026, 11, 9, 16, 36), 33.0, avg_hr=91.0)
+
+
+@pytest.fixture()
+def health():
+    return FakeHealthKit([HEALTH_RUN])
+
+
+@pytest.fixture()
+def health_server(tmp_path, health):
+    # Syncs run on their own thread here, as on the phone, so the database is a
+    # file as on the phone: the shared in-memory connection the other tests use
+    # can't take a sync thread and a page request at the same moment.
+    app = create_app(
+        {"TESTING": True, "DATABASE_URL": f"sqlite:///{tmp_path / 'fitness.db'}", "LAYOUT": "phone", "HEALTH_SOURCE": health}
+    )
+    srv = make_server("127.0.0.1", 0, app, threaded=True)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{srv.port}"
+    srv.shutdown()
+
+
+def _rows_become(page, count):
+    page.wait_for_function(f"document.querySelectorAll('.p-row').length === {count}", timeout=8000)
+
+
+def test_opening_the_app_brings_new_workouts_in(browser, health_server):
+    page = _open(browser, health_server, "/activities")
+
+    _rows_become(page, 1)
+    page.wait_for_selector("[data-health-status]:has-text('synced just now')")
+
+
+def test_pulling_down_syncs_now(browser, health_server, health):
+    page = _open(browser, health_server, "/activities")
+    _rows_become(page, 1)
+    page.wait_for_load_state("networkidle")
+    health.workouts.append(HEALTH_LIFT)
+
+    touch = page.context.new_cdp_session(page)
+    touch.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": 200, "y": 200}]})
+    for y in range(210, 330, 15):
+        touch.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": 200, "y": y}]})
+    assert "Release to sync" in page.inner_text("[data-pull]")
+    touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+
+    _rows_become(page, 2)
+
+
+def test_a_short_pull_does_nothing(browser, health_server, health):
+    page = _open(browser, health_server, "/activities")
+    _rows_become(page, 1)
+    page.wait_for_load_state("networkidle")
+    health.workouts.append(HEALTH_LIFT)
+    asked = len(health.anchors_asked)
+
+    touch = page.context.new_cdp_session(page)
+    touch.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": 200, "y": 200}]})
+    touch.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": 200, "y": 230}]})
+    touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    page.wait_for_timeout(1000)
+
+    assert len(health.anchors_asked) == asked
+
+
+def test_sync_now_shows_it_is_working_then_says_when(browser, health_server, health):
+    page = _open(browser, health_server, "/more")
+    page.wait_for_selector("[data-health-status]:has-text('synced just now')")
+    original = health.workouts_since
+
+    def slow(anchor):
+        import time
+        time.sleep(1.0)
+        return original(anchor)
+
+    health.workouts_since = slow
+    page.tap("[data-health-sync]")
+
+    page.wait_for_selector("[data-health-sync]:has-text('Syncing…')", timeout=2000)
+    page.wait_for_selector("[data-health-sync]:has-text('Sync now')", timeout=8000)
+    assert "synced just now" in page.inner_text("[data-health-status]")

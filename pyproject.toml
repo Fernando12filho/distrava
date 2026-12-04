@@ -29,6 +29,12 @@ requires = [
 [tool.briefcase.app.distrava.iOS]
 requires = ["toga-iOS~=0.5.0"]
 
+# M5 #53: the sentence iOS shows when Distrava asks to read Apple Health. It
+# only reads, so there is no NSHealthUpdateUsageDescription. The entitlement
+# itself is mobile/Distrava.entitlements, applied when the app is signed.
+[tool.briefcase.app.distrava.iOS.info]
+NSHealthShareUsageDescription = "Distrava reads your workouts, heart rate, distance, routes and resting heart rate so they appear in your training log. It never writes to Apple Health."
+
 [tool.briefcase.app.distrava.android]
 requires = ["toga-android~=0.5.0"]
 base_theme = "Theme.MaterialComponents.Light.DarkActionBar"

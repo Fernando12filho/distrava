@@ -1,13 +1,17 @@
 {% extends "base.html" %}
+{% import "phone/_health.html" as healthkit %}
 {% block title %}Today{% endblock %}
 {% block phone_head %}
   <div class="p-eyebrow">{{ today.strftime('%A · %b') }} {{ today.day }}</div>
   <h1 class="p-title">Today</h1>
+  {% if health and health.connected %}{{ healthkit.status_line(health) }}{% endif %}
 {% endblock %}
 
 {% set status_labels = {"planned": "Planned", "done": "Done", "partial": "Partial", "skipped": "Skipped", "moved": "Moved"} %}
 
 {% block content %}
+{# DS-25: connecting Apple Health comes first; it's how a phone gets its workouts. #}
+{% if health and not health.connected %}{{ healthkit.connect_card(url_for('main.dashboard')) }}{% endif %}
 {% if has_data %}
 
 {# DS-16: Today leads with what's planned today, then the goal. #}

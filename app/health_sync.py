@@ -1,0 +1,245 @@
+"""Apple Health on the phone (M5 #53): new workouts arrive without an export.
+
+`source` is the phone's HealthKit bridge (mobile/distrava/healthkit.py), or a
+stand-in in tests. It hands over plain values: times as seconds since 1970
+(UTC), distances in metres. Everything else happens here, through the same
+code an export import uses, so a workout reads the same whichever way it came.
+
+The bridge's side of the contract:
+  needs_authorization() -> bool
+  request_authorization()                      blocks until you answer
+  workouts_since(anchor) -> (summaries, next anchor)
+  workout_samples(summary) -> {"hr": [(t, bpm)], "distance": [(t, m, device)],
+                               "route": [(t, lat, lon, elevation | None)]}
+  resting_heart_rates(days) -> [(date, bpm)]
+"""
+
+import math
+import threading
+from datetime import datetime, timedelta, timezone
+
+from app import parser, training_rules
+from app.models import Activity, HealthSyncState
+
+# Opening the app twice in a row reads Apple Health once; a pull-to-refresh or
+# Apple Health waking the app always reads.
+AUTO_SYNC_SPACING = timedelta(minutes=5)
+
+# HKWorkoutActivityType raw values, named as an export names them
+# ("HKWorkoutActivityTypeRunning" → "Running" → "Run").
+_HK_ACTIVITY_NAMES = {
+    1: "AmericanFootball", 2: "Archery", 3: "AustralianFootball", 4: "Badminton", 5: "Baseball",
+    6: "Basketball", 7: "Bowling", 8: "Boxing", 9: "Climbing", 10: "Cricket", 11: "CrossTraining",
+    12: "Curling", 13: "Cycling", 14: "Dance", 15: "DanceInspiredTraining", 16: "Elliptical",
+    17: "EquestrianSports", 18: "Fencing", 19: "Fishing", 20: "FunctionalStrengthTraining", 21: "Golf",
+    22: "Gymnastics", 23: "Handball", 24: "Hiking", 25: "Hockey", 26: "Hunting", 27: "Lacrosse",
+    28: "MartialArts", 29: "MindAndBody", 30: "MixedMetabolicCardioTraining", 31: "PaddleSports",
+    32: "Play", 33: "PreparationAndRecovery", 34: "Racquetball", 35: "Rowing", 36: "Rugby",
+    37: "Running", 38: "Sailing", 39: "SkatingSports", 40: "SnowSports", 41: "Soccer", 42: "Softball",
+    43: "Squash", 44: "StairClimbing", 45: "SurfingSports", 46: "Swimming", 47: "TableTennis",
+    48: "Tennis", 49: "TrackAndField", 50: "TraditionalStrengthTraining", 51: "Volleyball",
+    52: "Walking", 53: "WaterFitness", 54: "WaterPolo", 55: "WaterSports", 56: "Wrestling", 57: "Yoga",
+    58: "Barre", 59: "CoreTraining", 60: "CrossCountrySkiing", 61: "DownhillSkiing", 62: "Flexibility",
+    63: "HighIntensityIntervalTraining", 64: "JumpRope", 65: "Kickboxing", 66: "Pilates",
+    67: "Snowboarding", 68: "Stairs", 69: "StepTraining", 70: "WheelchairWalkPace",
+    71: "WheelchairRunPace", 72: "TaiChi", 73: "MixedCardio", 74: "HandCycling", 75: "DiscSports",
+    76: "FitnessGaming", 77: "CardioDance", 78: "SocialDance", 79: "Pickleball", 80: "Cooldown",
+    82: "SwimBikeRun", 83: "Transition", 84: "UnderwaterDiving", 3000: "Other",
+}
+
+
+def activity_type(code):
+    name = _HK_ACTIVITY_NAMES.get(code, "Other")
+    return parser._normalize_activity_type(name)
+
+
+# An export writes every time to the second; truncating the same way keeps a
+# synced workout's dedup key equal to the one its export import would get.
+def _second(epoch):
+    return math.floor(epoch)
+
+
+def _utc(epoch):
+    return datetime.fromtimestamp(_second(epoch), timezone.utc).replace(tzinfo=None)
+
+
+def _workout(summary):
+    return {
+        "activity_type": activity_type(summary["activity_code"]),
+        "start_time": _utc(summary["start"]),
+        "end_time": _utc(summary["end"]),
+        "utc_offset_minutes": summary["utc_offset_minutes"],
+        "duration_seconds": int(round(summary["duration_seconds"])),
+        "distance_meters": summary["distance_meters"] or 0.0,
+        "source_device": summary["source_name"],
+        "summary_avg_hr": summary["avg_hr"],
+        "summary_max_hr": summary["max_hr"],
+    }
+
+
+def _stream(summary, samples):
+    start, end = _second(summary["start"]), _second(summary["end"])
+
+    def elapsed(t):
+        at = _second(t)
+        return at - start if start <= at <= end else None
+
+    hr = {}
+    for t, bpm in samples.get("hr", []):
+        if (e := elapsed(t)) is not None:
+            hr[e] = float(bpm)
+    distance_by_source = {}
+    for t, meters, device in samples.get("distance", []):
+        if (e := elapsed(t)) is not None:
+            distance_by_source.setdefault(device or "", {})[e] = float(meters)
+    route = [
+        {"elapsed": e, "lat": lat, "lon": lon, "elevation": elevation}
+        for t, lat, lon, elevation in samples.get("route", [])
+        if (e := elapsed(t)) is not None
+    ]
+    return parser.build_stream(hr, distance_by_source, route)
+
+
+def _already_there(db, w):
+    if db.query(Activity).filter_by(dedup_key=parser.make_dedup_key(
+        w["activity_type"], w["start_time"], w["duration_seconds"]
+    )).first():
+        return True
+    # The watch and the phone can both log one run, seconds apart: same type,
+    # overlapping time is the same workout (as in an export import).
+    return (
+        db.query(Activity)
+        .filter(
+            Activity.activity_type == w["activity_type"],
+            Activity.start_time < w["end_time"],
+            Activity.end_time > w["start_time"],
+        )
+        .first()
+        is not None
+    )
+
+
+def status_label(status, now):
+    """The one line Today and More show about the sync (DS-25)."""
+    if status["needs_authorization"]:
+        return "Apple Health · not connected"
+    if status["running"]:
+        return "Apple Health · syncing…"
+    if status["last_error"]:
+        return "Apple Health · couldn't sync, pull to try again"
+    last = status["last_sync_at"]
+    if last is None:
+        return "Apple Health · not synced yet"
+    minutes = int((now.astimezone(timezone.utc).replace(tzinfo=None) - last).total_seconds() // 60)
+    if minutes < 1:
+        return "Apple Health · synced just now"
+    if minutes < 60:
+        return f"Apple Health · synced {minutes} min ago"
+    if minutes < 24 * 60:
+        return f"Apple Health · synced {minutes // 60} h ago"
+    return f"Apple Health · synced {last.strftime('%b')} {last.day}"
+
+
+def _threaded(job):
+    threading.Thread(target=job, daemon=True).start()
+
+
+class HealthSync:
+    def __init__(self, source, session_factory, now=None, runner=_threaded):
+        self.source = source
+        self.session_factory = session_factory
+        self.now = now or (lambda: datetime.now(timezone.utc))
+        self.runner = runner
+        self._lock = threading.Lock()
+        self._running = False
+        self._last_started = None
+
+    # Starting --------------------------------------------------------------
+    def start(self, force=False):
+        """Runs a sync in the background. False if one is running or one ran moments ago."""
+        with self._lock:
+            now = self.now()
+            if self._running:
+                return False
+            if not force and self._last_started is not None and now - self._last_started < AUTO_SYNC_SPACING:
+                return False
+            self._running = True
+            # Only automatic syncs set the spacing: a pull reads on top of them
+            # and never makes the next opening wait.
+            if not force:
+                self._last_started = now
+
+        def job():
+            try:
+                self.run()
+            finally:
+                with self._lock:
+                    self._running = False
+
+        self.runner(job)
+        return True
+
+    def connect(self):
+        """Asks for read access to Apple Health, then syncs."""
+        self.source.request_authorization()
+        return self.start(force=True)
+
+    # Syncing ---------------------------------------------------------------
+    def run(self):
+        if self.source.needs_authorization():
+            return {"added": 0, "skipped": 0, "error": "not connected"}
+        db = self.session_factory()
+        try:
+            state = db.query(HealthSyncState).first()
+            if state is None:
+                state = HealthSyncState()
+                db.add(state)
+                db.commit()
+            result = {"added": 0, "skipped": 0}
+            try:
+                summaries, next_anchor = self.source.workouts_since(state.anchor)
+                for summary in sorted(summaries, key=lambda s: s["start"]):
+                    w = _workout(summary)
+                    if _already_there(db, w):
+                        result["skipped"] += 1
+                        continue
+                    stream = _stream(summary, self.source.workout_samples(summary))
+                    if parser.persist_apple_workout(db, w, stream):
+                        result["added"] += 1
+                    else:
+                        result["skipped"] += 1
+                parser.record_resting_hr(
+                    db, self.source.resting_heart_rates(training_rules.RESTING_HR_WINDOW_DAYS)
+                )
+            except Exception as error:  # noqa: BLE001 — any bridge failure is reported, never raised
+                db.rollback()
+                # The anchor stays where it was: the next sync asks again, and
+                # what this one saved is skipped as already there.
+                state.last_error = str(error)
+                db.commit()
+                return {**result, "error": str(error)}
+            state.anchor = next_anchor
+            state.last_sync_at = self.now().astimezone(timezone.utc).replace(tzinfo=None)
+            state.last_added = result["added"]
+            state.last_error = None
+            db.commit()
+            return result
+        finally:
+            db.close()
+
+    # Status ----------------------------------------------------------------
+    def status(self):
+        db = self.session_factory()
+        try:
+            state = db.query(HealthSyncState).first()
+            with self._lock:
+                running = self._running
+            return {
+                "running": running,
+                "needs_authorization": self.source.needs_authorization(),
+                "last_sync_at": state.last_sync_at if state else None,
+                "last_added": state.last_added if state else None,
+                "last_error": state.last_error if state else None,
+            }
+        finally:
+            db.close()

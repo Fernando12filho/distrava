@@ -96,6 +96,10 @@ COACH_TABLES = {
     "coach_conversations",
 }
 
+# Added after the coach work, outside it: the coach's down migration must leave
+# them alone. health_sync_state holds where the Apple Health sync got to (M5 #53).
+LATER_TABLES = {"health_sync_state"}
+
 
 def _populate_coach(engine):
     session = sessionmaker(bind=engine)()
@@ -116,7 +120,7 @@ def test_create_app_migrates_coach_tables_up():
 
 
 def test_every_coach_table_uses_the_coach_prefix():
-    coach_tables = {name for name in Base.metadata.tables if name not in PRE_COACH_TABLES}
+    coach_tables = {name for name in Base.metadata.tables if name not in PRE_COACH_TABLES | LATER_TABLES}
 
     assert coach_tables == COACH_TABLES
 
@@ -130,7 +134,7 @@ def test_coach_down_drops_only_coach_tables():
 
     drop_coach_tables(engine)
 
-    assert set(inspect(engine).get_table_names()) == PRE_COACH_TABLES
+    assert set(inspect(engine).get_table_names()) == PRE_COACH_TABLES | LATER_TABLES
     assert _dump(engine) == before
 
 

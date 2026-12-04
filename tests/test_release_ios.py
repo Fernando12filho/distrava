@@ -166,3 +166,44 @@ def test_only_committed_code_is_released():
     assert release_ios.is_clean("")
     assert not release_ios.is_clean(" M app/routes.py\n")
     assert not release_ios.is_clean("?? new_file.py\n")
+
+
+# Apple Health (M5 #53): the build is signed with the HealthKit entitlement and
+# says why it reads Apple Health; without both, iOS refuses to ask.
+
+
+def test_the_archive_is_signed_with_the_healthkit_entitlements(tmp_path):
+    settings = release_ios.settings_from({"DISTRAVA_TEAM_ID": "ABCDE12345"}, home=tmp_path)
+    archive, _ = release_ios.xcode_commands(settings, Path("/p/D.xcodeproj"), Path("/b/D.xcarchive"), Path("/b/o.plist"), Path("/b/e"))
+
+    assert f"CODE_SIGN_ENTITLEMENTS={ROOT / 'mobile' / 'Distrava.entitlements'}" in archive
+
+
+def test_the_entitlements_allow_reading_apple_health_in_the_background():
+    entitlements = plistlib.loads((ROOT / "mobile" / "Distrava.entitlements").read_bytes())
+
+    assert entitlements["com.apple.developer.healthkit"] is True
+    assert entitlements["com.apple.developer.healthkit.access"] == []
+    assert entitlements["com.apple.developer.healthkit.background-delivery"] is True
+
+
+def test_the_app_says_why_it_reads_apple_health_and_never_asks_to_write():
+    import tomllib
+
+    ios = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["briefcase"]["app"]["distrava"]["iOS"]
+
+    assert "workouts" in ios["info"]["NSHealthShareUsageDescription"]
+    assert "NSHealthUpdateUsageDescription" not in ios["info"]
+
+
+def test_every_build_carries_the_info_settings_from_pyproject(tmp_path):
+    # `briefcase update` keeps the Info.plist it made at `create`, so a setting
+    # added later would otherwise never reach the phone.
+    plist = tmp_path / "Distrava-Info.plist"
+    plist.write_bytes(plistlib.dumps({"CFBundleName": "Distrava"}))
+
+    release_ios.apply_info(plist, ROOT / "pyproject.toml")
+
+    written = plistlib.loads(plist.read_bytes())
+    assert written["CFBundleName"] == "Distrava"
+    assert "workouts" in written["NSHealthShareUsageDescription"]

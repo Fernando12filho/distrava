@@ -1,0 +1,37 @@
+{# DS-25: Apple Health on the phone. Before connecting, one card that asks;
+   after, one quiet line that says when it last synced. #}
+
+{% macro connect_card(next) -%}
+<section class="p-card p-health-connect">
+  <div class="p-label">Apple Health</div>
+  <p class="p-health-lead">Bring in your workouts from Apple Health</p>
+  <p class="p-muted">Runs, rides and gym sessions arrive by themselves, with heart rate and splits. Distrava only reads; it never writes to Apple Health.</p>
+  <form method="post" action="{{ url_for('main.health_connect') }}" data-saving-form data-busy-label="Waiting for Apple Health…">
+    <input type="hidden" name="next" value="{{ next }}" />
+    <button type="submit" class="p-btn p-btn-primary p-btn-block">Connect Apple Health</button>
+  </form>
+</section>
+{%- endmacro %}
+
+{% macro status_line(health) -%}
+<div class="p-health-line{{ ' is-running' if health.running }}" data-health-status aria-live="polite">{{ health.label }}</div>
+{%- endmacro %}
+
+{% macro more_row(health) -%}
+<div class="p-rows p-health-row">
+  <div class="p-row">
+    <div class="p-row-main">
+      <div class="p-row-title">Apple Health</div>
+      <div class="p-row-sub" data-health-status aria-live="polite">{{ health.label }}</div>
+    </div>
+    {% if health.connected %}
+    <button type="button" class="p-btn" data-health-sync>Sync now</button>
+    {% else %}
+    <form method="post" action="{{ url_for('main.health_connect') }}" data-saving-form data-busy-label="Waiting…">
+      <input type="hidden" name="next" value="{{ url_for('main.more_page') }}" />
+      <button type="submit" class="p-btn">Connect</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{%- endmacro %}

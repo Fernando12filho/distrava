@@ -2,6 +2,7 @@
 
 import time
 
+from distrava.healthkit import IOSHealthKit
 from distrava.keychain import IOSKeychain
 
 
@@ -12,6 +13,8 @@ def phone_config(db_path, env):
         "LAYOUT": "phone",
         # AC-01 on the phone: the key lives in the iOS Keychain (#49).
         "KEYSTORE": IOSKeychain(),
+        # M5 #53: workouts arrive from Apple Health, read-only.
+        "HEALTH_SOURCE": IOSHealthKit(),
     }
     if env.get("DISTRAVA_FAKE_COACH") == "1":
         config.update(_fake_coach())

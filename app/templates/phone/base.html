@@ -46,6 +46,11 @@
 
     <script src="{{ url_for('static', filename='forms.js') }}"></script>
     <script src="{{ url_for('static', filename='collapse.js') }}"></script>
+    {% if health %}
+    {# DS-25: syncs on opening and coming back to the app; pull down on Today or Activities to sync now. #}
+    <div class="p-pull" data-pull aria-hidden="true"><span class="p-pull-spin"></span><span data-pull-text>Pull to sync</span></div>
+    <script src="{{ url_for('static', filename='phone-health.js') }}"></script>
+    {% endif %}
     {% block scripts %}{% endblock %}
   </body>
 </html>

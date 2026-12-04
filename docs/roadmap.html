@@ -413,10 +413,10 @@
           <span class="feature">MVP 2. Your history on the phone, once</span>
           <span class="notes">Drop a copy of <code>fitness.db</code> in the app&#x27;s folder (Finder / Files); the phone becomes the home of your data · #52</span>
         </li>
-        <li class="item st-todo">
-          <span class="chip st-todo">Not started</span>
+        <li class="item st-in_progress">
+          <span class="chip st-in_progress">In progress</span>
           <span class="feature">MVP 3a. Apple Health: new workouts on open and pull-to-refresh</span>
-          <span class="notes">HealthKit bridge, pure conversion tested with simulated records, same duplicate key as <code>export.zip</code> imports · #53</span>
+          <span class="notes">2026-12-03 built: connect once on Today, then syncs on opening and coming back to the app (at most every 5 min), on a pull at the top of Today or Activities, and from More → Sync now (DS-25). Read-only. Only what&#x27;s new since the last sync is read (HealthKit anchor, kept in the database); a workout already there from an export, or logged by the phone and the watch at once, is skipped. A synced workout is built by the same code as an export import and checked equal to it. On the simulator: the real HealthKit answers and its permission sheet shows our text. Left: your iPhone with real workouts (TestFlight) · #53</span>
         </li>
         <li class="item st-todo">
           <span class="chip st-todo">Not started</span>
@@ -459,6 +459,7 @@
         <tr><td><span class="chip st-next">Next</span></td><td>Paste your Anthropic key in Settings → AI coach and press Test connection (costs well under $0.01). Then delete the key from <code>strava-copy/.env</code>; optionally create a fresh key and revoke the old one, since it sat in plain text since July</td><td class="muted">you</td></tr>
         <tr><td><span class="chip st-next">Next</span></td><td>Try the coach once with your key (Coach page → &quot;Ask your coach…&quot;, e.g. &quot;move Thursday&#x27;s run to Saturday&quot;); each request is one Opus call, recorded in Settings with its cost</td><td class="muted">you</td></tr>
         <tr><td><span class="chip st-next">Next</span></td><td>Run the topic H follow-up prompt (end of <code>research/PROMPT.md</code>), save it as <code>research/training-rules-H.md</code></td><td class="muted">you</td></tr>
+        <tr><td><span class="chip st-next">Next</span></td><td>Try Apple Health on your iPhone: after the next TestFlight build, Today → Connect Apple Health → Turn On All → Allow; your workouts since your last export should appear. Tell me what&#x27;s missing or doubled</td><td class="muted">you</td></tr>
         <tr><td><span class="chip st-todo">Not started</span></td><td>Board columns (Projects kanban): the token has no <code>project</code> scope — run <code>gh auth refresh -s project</code> outside the jail, then I can move cards</td><td class="muted">you</td></tr>
         <tr><td><span class="chip st-done">Done</span></td><td>Review the phone mockup (open <code>design_handoff_distrava/DISTRAVA Phone.mockup.html</code>): approve, change or drop P1–P11</td><td class="muted">you — all approved 2026-12-01</td></tr>
         <tr><td><span class="chip st-todo">Not started</span></td><td>Android, when we get there: accept Google&#x27;s Android SDK licence (Briefcase asks on <code>briefcase create android</code>)</td><td class="muted">you</td></tr>

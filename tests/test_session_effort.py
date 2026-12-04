@@ -110,7 +110,7 @@ def test_rating_never_redirects_off_the_app(client, make_activity, target):
 
 def test_a_re_import_keeps_the_rating(db_session, make_activity):
     start = datetime(2026, 7, 1, 8, 0, 0)
-    run = make_activity(dedup_key=parser._make_dedup_key("Run", start, 1800))
+    run = make_activity(dedup_key=parser.make_dedup_key("Run", start, 1800))
     run.session_rpe = 7
     db_session.commit()
 
