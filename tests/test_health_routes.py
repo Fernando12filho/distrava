@@ -133,6 +133,28 @@ def test_a_failed_sync_is_told_plainly(phone, health):
 # More ----------------------------------------------------------------------------
 
 
+def test_after_a_failed_sync_more_shows_what_went_wrong_and_can_copy_it(phone, health):
+    _connected(phone, health)
+    health.fail_samples_for = {"uuid-0"}
+    phone.post("/health/sync")
+
+    html = phone.get("/more").get_data(as_text=True)
+
+    assert re.search(r"data-health-error[^>]*>[^<]*HealthKit query failed", html)
+    details = re.search(r"<textarea[^>]*data-health-detail[^>]*>(.*?)</textarea>", html, re.S)
+    assert details and "Traceback" in details.group(1) and "in workout_samples" in details.group(1)
+    assert re.search(r"<button[^>]*data-copy-health-detail[^>]*>\s*Copy details", html)
+
+
+def test_more_shows_no_error_details_after_a_good_sync(phone, health):
+    _connected(phone, health)
+    phone.post("/health/sync")
+
+    html = phone.get("/more").get_data(as_text=True)
+
+    assert "data-health-error" not in html and "data-health-detail" not in html
+
+
 def test_more_has_apple_health_with_sync_now(phone, health):
     _connected(phone, health)
 

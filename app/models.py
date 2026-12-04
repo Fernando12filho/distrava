@@ -141,6 +141,8 @@ class HealthSyncState(Base):
     last_sync_at = Column(DateTime, nullable=True)
     last_added = Column(Integer, nullable=True)
     last_error = Column(Text, nullable=True)
+    # The traceback behind last_error: on a phone it is the only place to read it.
+    last_error_detail = Column(Text, nullable=True)
 
 
 class TrainingProfile(Base):

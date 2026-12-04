@@ -65,7 +65,9 @@ class RubiconHealthKit:
     """HKHealthStore through rubicon-objc. Every call waits for HealthKit's
     completion handler, so the sync thread reads it like ordinary code.
 
-    Only runs inside the phone app; checked on the iOS simulator.
+    Only runs inside the phone app. How each value is read is checked on a Mac
+    against real HealthKit and CoreLocation objects
+    (tests/test_ios_healthkit_objc.py); the queries themselves only on a phone.
     """
 
     TIMEOUT = 120
@@ -74,12 +76,14 @@ class RubiconHealthKit:
         from ctypes import c_bool, c_long, string_at
 
         from rubicon.objc import Block, ObjCClass, ObjCInstance, objc_const
+        from rubicon.objc.api import ObjCBoundMethod
         from rubicon.objc.runtime import load_library, objc_id
 
         lib = load_library("HealthKit")
         self._c = lambda name: objc_const(lib, name)
         self._cls = ObjCClass
         self._wrap = lambda ptr: ObjCInstance(ptr) if ptr else None
+        self._bound_method = ObjCBoundMethod
         self._block = Block
         self._id = objc_id
         self._bool = c_bool
@@ -100,6 +104,34 @@ class RubiconHealthKit:
         self.bpm = unit.countUnit().unitDividedByUnit_(unit.minuteUnit())
         self.metres = unit.meterUnit()
 
+    # Reading values --------------------------------------------------------
+    def _get(self, obj, name):
+        """A property's value. rubicon reads the ones the runtime lists as
+        properties; others (NSDate.timeIntervalSince1970, class properties
+        such as NSTimeZone.localTimeZone) come back as methods to call."""
+        value = getattr(obj, name)
+        return value() if isinstance(value, self._bound_method) else value
+
+    def _seconds(self, date):
+        return float(self._get(date, "timeIntervalSince1970"))
+
+    def _items(self, ptr):
+        """An NSArray handed to a completion handler, as a list."""
+        array = self._wrap(ptr)
+        return list(array) if array is not None else []
+
+    @staticmethod
+    def _lat_lon(coordinate):
+        # rubicon builds CLLocationCoordinate2D from its type encoding, which
+        # names no fields: latitude, then longitude, in that order.
+        return tuple(getattr(coordinate, name) for name, _ in coordinate._fields_)
+
+    def _source_name(self, sample):
+        revision = self._get(sample, "sourceRevision")
+        if revision is None:
+            return ""
+        return str(self._get(self._get(revision, "source"), "name"))
+
     # Waiting on HealthKit --------------------------------------------------
     def _wait(self, start):
         """Runs `start(finish)`; HealthKit calls finish(value) or fail(message) later."""
@@ -114,7 +146,19 @@ class RubiconHealthKit:
             box["error"] = str(self._wrap(error).localizedDescription) if error else "HealthKit failed"
             done.set()
 
-        start(finish, fail)
+        def guarded(handler):
+            # An exception inside a completion handler would be lost on
+            # HealthKit's thread and leave the sync waiting; it fails it instead.
+            def run(*args):
+                try:
+                    handler(*args)
+                except Exception as error:  # noqa: BLE001
+                    box["error"] = f"{type(error).__name__}: {error}"
+                    done.set()
+
+            return run
+
+        start(finish, fail, guarded)
         if not done.wait(self.TIMEOUT):
             raise HealthKitError("Apple Health didn't answer in time")
         if "error" in box:
@@ -132,11 +176,11 @@ class RubiconHealthKit:
         return bool(self._cls("HKHealthStore").isHealthDataAvailable())
 
     def request_status(self):
-        def start(finish, fail):
+        def start(finish, fail, guarded):
             def handler(status, error):
                 fail(error) if error else finish(int(status))
 
-            self._handler = self._block(handler, None, self._long, self._id)
+            self._handler = self._block(guarded(handler), None, self._long, self._id)
             self.store.getRequestStatusForAuthorizationToShareTypes_readTypes_completion_(
                 None, self._read_types(), self._handler
             )
@@ -144,39 +188,42 @@ class RubiconHealthKit:
         return self._wait(start)
 
     def request_authorization(self):
-        def start(finish, fail):
+        def start(finish, fail, guarded):
             def handler(success, error):
                 fail(error) if error else finish(bool(success))
 
-            self._handler = self._block(handler, None, self._bool, self._id)
+            self._handler = self._block(guarded(handler), None, self._bool, self._id)
             # Nothing to share: Distrava never writes to Apple Health.
             self.store.requestAuthorizationToShareTypes_readTypes_completion_(None, self._read_types(), self._handler)
 
         return self._wait(start)
 
     # Workouts --------------------------------------------------------------
-    def anchored_workouts(self, anchor):
-        anchor_object = None
-        if anchor:
-            data = self._cls("NSData").dataWithBytes_length_(anchor, len(anchor))
-            anchor_object = self._cls("NSKeyedUnarchiver").unarchivedObjectOfClass_fromData_error_(
-                self._cls("HKQueryAnchor"), data, None
-            )
+    def _archive_anchor(self, anchor):
+        data = self._cls("NSKeyedArchiver").archivedDataWithRootObject_requiringSecureCoding_error_(anchor, True, None)
+        return self._string_at(self._get(data, "bytes"), self._get(data, "length"))
 
-        def start(finish, fail):
+    def _unarchive_anchor(self, raw):
+        data = self._cls("NSData").dataWithBytes_length_(raw, len(raw))
+        return self._cls("NSKeyedUnarchiver").unarchivedObjectOfClass_fromData_error_(
+            self._cls("HKQueryAnchor"), data, None
+        )
+
+    def _anchored_result(self, added, new_anchor):
+        # Read everything now: HealthKit's objects aren't kept past the handler.
+        return [self._summary(w) for w in self._items(added)], self._archive_anchor(self._wrap(new_anchor))
+
+    def anchored_workouts(self, anchor):
+        anchor_object = self._unarchive_anchor(anchor) if anchor else None
+
+        def start(finish, fail, guarded):
             def handler(query, added, deleted, new_anchor, error):
                 if error:
                     fail(error)
                     return
-                # Read everything now: HealthKit's objects aren't kept past this call.
-                added = self._wrap(added)
-                summaries = [self._summary(added.objectAtIndex_(i)) for i in range(added.count)] if added else []
-                archived = self._cls("NSKeyedArchiver").archivedDataWithRootObject_requiringSecureCoding_error_(
-                    self._wrap(new_anchor), True, None
-                )
-                finish((summaries, self._string_at(archived.bytes, archived.length)))
+                finish(self._anchored_result(added, new_anchor))
 
-            self._handler = self._block(handler, None, self._id, self._id, self._id, self._id, self._id)
+            self._handler = self._block(guarded(handler), None, self._id, self._id, self._id, self._id, self._id)
             query = self._cls("HKAnchoredObjectQuery").alloc().initWithType_predicate_anchor_limit_resultsHandler_(
                 self.workout_type, None, anchor_object, 0, self._handler
             )
@@ -186,39 +233,42 @@ class RubiconHealthKit:
 
     def _summary(self, w):
         stats = w.statisticsForType_(self.types["hr"])
-        average = stats.averageQuantity() if stats else None
-        maximum = stats.maximumQuantity() if stats else None
-        distance = w.totalDistance
+        average = self._get(stats, "averageQuantity") if stats else None
+        maximum = self._get(stats, "maximumQuantity") if stats else None
+        distance = self._get(w, "totalDistance")
+        start = self._get(w, "startDate")
         # The zone the workout happened in, as the watch recorded it; the phone's
         # own zone only when the watch didn't say.
-        metadata = w.metadata
+        metadata = self._get(w, "metadata")
         zone_name = metadata.objectForKey_(self._c("HKMetadataKeyTimeZone")) if metadata else None
         zone = self._cls("NSTimeZone").timeZoneWithName_(zone_name) if zone_name else None
-        zone = zone or self._cls("NSTimeZone").localTimeZone
+        zone = zone or self._get(self._cls("NSTimeZone"), "localTimeZone")
         return {
-            "uuid": str(w.UUID.UUIDString),
-            "activity_code": int(w.workoutActivityType),
-            "start": float(w.startDate.timeIntervalSince1970),
-            "end": float(w.endDate.timeIntervalSince1970),
-            "duration_seconds": float(w.duration),
+            "uuid": str(self._get(self._get(w, "UUID"), "UUIDString")),
+            "activity_code": int(self._get(w, "workoutActivityType")),
+            "start": self._seconds(start),
+            "end": self._seconds(self._get(w, "endDate")),
+            "duration_seconds": float(self._get(w, "duration")),
             "distance_meters": float(distance.doubleValueForUnit_(self.metres)) if distance else None,
             "avg_hr": float(average.doubleValueForUnit_(self.bpm)) if average else None,
             "max_hr": float(maximum.doubleValueForUnit_(self.bpm)) if maximum else None,
-            "source_name": str(w.sourceRevision.source.name),
-            "utc_offset_minutes": int(zone.secondsFromGMTForDate_(w.startDate)) // 60,
+            "source_name": self._source_name(w),
+            "utc_offset_minutes": int(zone.secondsFromGMTForDate_(start)) // 60,
         }
 
     # Samples ---------------------------------------------------------------
+    def _sample_results(self, results, convert):
+        return [convert(sample) for sample in self._items(results)]
+
     def _samples(self, sample_type, predicate, convert):
-        def start(finish, fail):
+        def start(finish, fail, guarded):
             def handler(query, results, error):
                 if error:
                     fail(error)
                     return
-                results = self._wrap(results)
-                finish([convert(results.objectAtIndex_(i)) for i in range(results.count)] if results else [])
+                finish(self._sample_results(results, convert))
 
-            self._handler = self._block(handler, None, self._id, self._id, self._id)
+            self._handler = self._block(guarded(handler), None, self._id, self._id, self._id)
             sort = self._cls("NSSortDescriptor").sortDescriptorWithKey_ascending_(
                 self._c("HKSampleSortIdentifierStartDate"), True
             )
@@ -233,22 +283,17 @@ class RubiconHealthKit:
         date = self._cls("NSDate").dateWithTimeIntervalSince1970_
         return self._cls("HKQuery").predicateForSamplesWithStartDate_endDate_options_(date(start), date(end), 0)
 
+    def _quantity(self, sample, kind):
+        at = self._seconds(self._get(sample, "startDate"))
+        value = float(self._get(sample, "quantity").doubleValueForUnit_(self.bpm if kind in ("hr", "resting") else self.metres))
+        return (at, value) if kind in ("hr", "resting") else (at, value, self._source_name(sample))
+
     def quantity_samples(self, kind, start, end):
-        unit = self.bpm if kind == "hr" else self.metres
-
-        def convert(sample):
-            at = float(sample.startDate.timeIntervalSince1970)
-            value = float(sample.quantity.doubleValueForUnit_(unit))
-            return (at, value) if kind == "hr" else (at, value, str(sample.sourceRevision.source.name))
-
-        return self._samples(self.types[kind], self._between(start, end), convert)
+        return self._samples(self.types[kind], self._between(start, end), lambda s: self._quantity(s, kind))
 
     def resting_samples(self, since):
-        def convert(sample):
-            return float(sample.startDate.timeIntervalSince1970), float(sample.quantity.doubleValueForUnit_(self.bpm))
-
-        now = self._cls("NSDate").date().timeIntervalSince1970
-        return self._samples(self.types["resting"], self._between(since, now), convert)
+        now = self._seconds(self._cls("NSDate").date())
+        return self._samples(self.types["resting"], self._between(since, now), lambda s: self._quantity(s, "resting"))
 
     def route(self, uuid):
         workouts = self._samples(
@@ -264,25 +309,28 @@ class RubiconHealthKit:
             points.extend(self._route_points(route))
         return points
 
+    def _route_batch(self, locations):
+        batch = []
+        for loc in self._items(locations):
+            lat, lon = self._lat_lon(self._get(loc, "coordinate"))
+            # A negative vertical accuracy means the altitude wasn't measured.
+            altitude = float(self._get(loc, "altitude")) if self._get(loc, "verticalAccuracy") >= 0 else None
+            batch.append((self._seconds(self._get(loc, "timestamp")), lat, lon, altitude))
+        return batch
+
     def _route_points(self, route):
-        def start(finish, fail):
+        def start(finish, fail, guarded):
             batch = []
 
             def handler(query, locations, done, error):
                 if error:
                     fail(error)
                     return
-                locations = self._wrap(locations)
-                for i in range(locations.count if locations else 0):
-                    loc = locations.objectAtIndex_(i)
-                    coordinate = loc.coordinate
-                    # A negative vertical accuracy means the altitude wasn't measured.
-                    altitude = float(loc.altitude) if loc.verticalAccuracy >= 0 else None
-                    batch.append((float(loc.timestamp.timeIntervalSince1970), coordinate.latitude, coordinate.longitude, altitude))
+                batch.extend(self._route_batch(locations))
                 if done:
                     finish(batch)
 
-            self._handler = self._block(handler, None, self._id, self._id, self._bool, self._id)
+            self._handler = self._block(guarded(handler), None, self._id, self._id, self._bool, self._id)
             query = self._cls("HKWorkoutRouteQuery").alloc().initWithRoute_dataHandler_(route, self._handler)
             self.store.executeQuery_(query)
 

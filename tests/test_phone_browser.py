@@ -270,3 +270,20 @@ def test_sync_now_shows_it_is_working_then_says_when(browser, health_server, hea
     page.wait_for_selector("[data-health-sync]:has-text('Syncing…')", timeout=2000)
     page.wait_for_selector("[data-health-sync]:has-text('Sync now')", timeout=8000)
     assert "synced just now" in page.inner_text("[data-health-status]")
+
+
+def test_a_failed_sync_now_shows_what_went_wrong_and_copies_it(browser, health_server, health):
+    context = browser.new_context(viewport=IPHONE, has_touch=True, permissions=["clipboard-read", "clipboard-write"])
+    page = context.new_page()
+    page.goto(f"{health_server}/more", wait_until="networkidle")
+    page.wait_for_selector("[data-health-status]:has-text('synced just now')")
+    health.workouts.append(HEALTH_LIFT)
+    health.fail_samples_for = {"uuid-1"}
+
+    page.tap("[data-health-sync]")
+
+    page.wait_for_selector("[data-health-error]:has-text('HealthKit query failed')", timeout=8000)
+    page.tap("[data-copy-health-detail]")
+    page.wait_for_selector("[data-copy-health-detail]:has-text('Copied')")
+    assert "in workout_samples" in page.evaluate("navigator.clipboard.readText()")
+    context.close()

@@ -2,7 +2,8 @@
 // Apple Health. Syncs when the app opens or comes back to the screen (the
 // server spaces those out), on Sync now, and on a pull at the top of Today or
 // Activities. New workouts appear by themselves if you're at the top; further
-// down, the status line offers to show them instead of moving the page.
+// down, the status line offers to show them instead of moving the page. On
+// More, a sync that fails (or recovers) reloads it, so the error details show.
 (function () {
   const lines = () => document.querySelectorAll("[data-health-status]");
   let polling = false;
@@ -19,11 +20,15 @@
     return fetch("/health/sync", { method: "POST", body }).then((r) => r.json());
   }
 
-  function finished(before, status) {
+  function finished(before, beforeError, status) {
     document.querySelectorAll("[data-health-sync]").forEach((b) => {
       b.disabled = false;
       b.textContent = "Sync now";
     });
+    if (document.querySelector(".p-health-row") && status.last_error !== beforeError) {
+      location.reload();
+      return;
+    }
     const isNew = status.last_sync_at && status.last_sync_at !== before;
     if (!isNew || !status.last_added) return;
     const atTop = window.scrollY < 10 && !document.querySelector("input:focus, textarea:focus, select:focus");
@@ -48,6 +53,7 @@
       let status = await fetch("/health/status").then((r) => r.json());
       if (!status.connected) return;
       const before = status.last_sync_at;
+      const beforeError = status.last_error;
       status = await post(auto);
       if (!status.started && !status.running) return;
       show({ ...status, running: true, label: "Apple Health · syncing…" });
@@ -56,7 +62,7 @@
         status = await fetch("/health/status").then((r) => r.json());
         show(status);
       }
-      finished(before, status);
+      finished(before, beforeError, status);
     } catch (e) {
       // Offline server or a page being left: the next opening tries again.
     } finally {
@@ -75,6 +81,26 @@
     button.disabled = true;
     button.textContent = "Syncing…";
     sync(false);
+  });
+
+  // Copy details (More, after a failed sync) ----------------------------------
+  // The clipboard API first; where the web view refuses it, the old way, from
+  // the opened text box.
+  document.addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-copy-health-detail]");
+    if (!button) return;
+    const box = document.querySelector("[data-health-detail]");
+    try {
+      await navigator.clipboard.writeText(box.value);
+    } catch (e) {
+      box.closest("details").open = true;
+      box.select();
+      if (!document.execCommand("copy")) {
+        button.textContent = "Select the text above to copy";
+        return;
+      }
+    }
+    button.textContent = "Copied";
   });
 
   // Opening the app, and coming back to it ------------------------------------

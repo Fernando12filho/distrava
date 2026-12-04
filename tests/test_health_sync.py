@@ -151,7 +151,24 @@ def test_a_failed_sync_keeps_its_place_and_the_next_one_finishes_the_job():
     source.fail_samples_for = set()
     assert sync.run() == {"added": 1, "skipped": 1}
     assert sync.status()["last_error"] is None
+    assert sync.status()["last_error_detail"] is None
     assert len(_rows(factory)) == 2
+
+
+def test_a_failed_sync_keeps_the_whole_story_and_writes_it_to_the_phone_log(capsys):
+    # On the phone the one-line message rarely says where it broke; the
+    # traceback does, and the phone's system log only shows what is printed.
+    source = FakeHealthKit([RUN])
+    source.fail_samples_for = {"uuid-0"}
+    sync, _ = _sync(source)
+
+    sync.run()
+
+    detail = sync.status()["last_error_detail"]
+    assert detail.startswith("2026-12-01 18:00:00 UTC")
+    assert "Traceback" in detail and "in workout_samples" in detail
+    assert detail.rstrip().endswith("RuntimeError: HealthKit query failed")
+    assert "in workout_samples" in capsys.readouterr().err
 
 
 def test_the_workout_keeps_the_time_zone_it_happened_in():

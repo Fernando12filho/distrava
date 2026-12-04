@@ -259,6 +259,10 @@ body:not([data-pane="chat"]) .p-pane-chat { display: none; }
 .p-health-line.is-running { color: var(--accent); }
 .p-health-row { margin-bottom: 14px; }
 .p-health-row .p-btn { min-height: 40px; padding: 0 14px; font-size: 14px; }
+.p-health-error { margin: -4px 0 14px; }
+.p-health-error-text { font-size: 14px; color: var(--text-secondary); margin: 0; overflow-wrap: anywhere; }
+.p-health-detail textarea { width: 100%; box-sizing: border-box; font: 11px/1.5 var(--font-mono); white-space: pre; overflow: auto; resize: vertical; }
+.p-health-error .p-btn { margin-top: 10px; }
 .p-pull { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 6px); z-index: 25; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); font: 12px var(--font-ui); color: var(--text-secondary); transform: translate(-50%, calc(var(--pull, 0px) - 60px)); opacity: 0; pointer-events: none; transition: opacity 0.15s; }
 .p-pull.is-pulling, .p-pull.is-syncing { opacity: 1; }
 .p-pull.is-syncing { transform: translate(-50%, 20px); transition: transform 0.2s, opacity 0.15s; }

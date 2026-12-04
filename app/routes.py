@@ -623,6 +623,7 @@ def _health_view(sync):
         "last_sync_at": last.strftime("%Y-%m-%dT%H:%M:%SZ") if last else None,
         "last_added": status["last_added"],
         "last_error": status["last_error"],
+        "last_error_detail": status["last_error_detail"],
         "label": health_sync_module.status_label(status, datetime.now(timezone.utc)),
     }
 

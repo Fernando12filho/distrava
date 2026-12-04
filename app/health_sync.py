@@ -15,7 +15,9 @@ The bridge's side of the contract:
 """
 
 import math
+import sys
 import threading
+import traceback
 from datetime import datetime, timedelta, timezone
 
 from app import parser, training_rules
@@ -216,12 +218,16 @@ class HealthSync:
                 # The anchor stays where it was: the next sync asks again, and
                 # what this one saved is skipped as already there.
                 state.last_error = str(error)
+                state.last_error_detail = f"{self.now().astimezone(timezone.utc):%Y-%m-%d %H:%M:%S} UTC\n{traceback.format_exc()}"
+                # Printed so the phone's system log has it too (Console.app on a Mac).
+                print(state.last_error_detail, file=sys.stderr)
                 db.commit()
                 return {**result, "error": str(error)}
             state.anchor = next_anchor
             state.last_sync_at = self.now().astimezone(timezone.utc).replace(tzinfo=None)
             state.last_added = result["added"]
             state.last_error = None
+            state.last_error_detail = None
             db.commit()
             return result
         finally:
@@ -240,6 +246,7 @@ class HealthSync:
                 "last_sync_at": state.last_sync_at if state else None,
                 "last_added": state.last_added if state else None,
                 "last_error": state.last_error if state else None,
+                "last_error_detail": state.last_error_detail if state else None,
             }
         finally:
             db.close()

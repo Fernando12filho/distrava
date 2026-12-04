@@ -5,3 +5,6 @@ pytest>=8.0
 playwright>=1.45
 # Packages the phone apps (pyproject.toml, M5); never imported from app/.
 briefcase==0.4.7
+# The phone's bridge to Apple's frameworks, the version the iOS build ships;
+# tests/test_ios_healthkit_objc.py reads real HealthKit objects through it on a Mac.
+rubicon-objc==0.5.7; sys_platform == "darwin"

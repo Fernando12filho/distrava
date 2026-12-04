@@ -34,4 +34,15 @@
     {% endif %}
   </div>
 </div>
+{% if health.connected and health.last_error %}
+{# DS-25: what stopped the last sync, in full, ready to paste into a bug report. #}
+<section class="p-card p-health-error">
+  <p class="p-health-error-text" data-health-error>Last sync stopped: {{ health.last_error }}</p>
+  <details class="p-fold p-health-detail">
+    <summary class="p-link">Show details</summary>
+    <textarea class="fld" readonly rows="10" data-health-detail>{{ health.last_error_detail or health.last_error }}</textarea>
+  </details>
+  <button type="button" class="p-btn p-btn-block" data-copy-health-detail>Copy details</button>
+</section>
+{% endif %}
 {%- endmacro %}

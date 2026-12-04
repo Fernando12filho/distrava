@@ -19,6 +19,7 @@ _SCHEMA_UPGRADES = {
     "coach_weeks": ["eased_factor", "eased_snapshot"],
     "coach_profile": ["avoid", "usual_run_meters"],
     "coach_proposals": ["other_weeks", "conversation_id", "steps", "question", "resume"],
+    "health_sync_state": ["last_error_detail"],
 }
 
 
