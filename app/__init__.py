@@ -19,6 +19,7 @@ _SCHEMA_UPGRADES = {
     "coach_weeks": ["eased_factor", "eased_snapshot"],
     "coach_profile": ["avoid", "usual_run_meters"],
     "coach_proposals": ["other_weeks", "conversation_id", "steps", "question", "resume"],
+    "health_sync_state": ["last_error_detail"],
 }
 
 
@@ -205,6 +206,16 @@ def create_app(config=None):
     app.session_factory = sessionmaker(bind=engine)
     if ("user_settings", "observed_max_hr") in added_columns:
         _backfill_observed_max_hr(app.session_factory)
+
+    # Only the phone app hands over an Apple Health bridge (M5 #53).
+    app.health_sync = None
+    if app.config.get("HEALTH_SOURCE") is not None:
+        from app.health_sync import HealthSync
+
+        runner = app.config.get("HEALTH_RUNNER")
+        app.health_sync = HealthSync(
+            app.config["HEALTH_SOURCE"], app.session_factory, **({"runner": runner} if runner else {})
+        )
 
     from app.coach.catalog import seed_catalog
 

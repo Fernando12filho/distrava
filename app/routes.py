@@ -1,7 +1,7 @@
 import tempfile
 import time
 from collections import defaultdict
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from math import ceil
 from pathlib import Path
 from urllib.parse import urlencode
@@ -20,6 +20,7 @@ from flask import (
 from sqlalchemy import and_, func, or_
 
 from app import analytics, parser, training_rules
+from app import health_sync as health_sync_module
 from app.coach import assistant
 from app.coach import profile as training_profile
 from app.coach.week import week_start_for
@@ -601,6 +602,61 @@ def _record_entry(record):
         "delta": f"−{analytics.format_duration(record['improvement'])}" if record["improvement"] else None,
         "url": url_for("main.activity_detail", activity_id=record["activity_id"]),
     }
+
+
+# Apple Health on the phone (M5 #53, DS-25) ----------------------------------
+
+
+def _health_sync():
+    sync = current_app.health_sync
+    if sync is None:
+        abort(404)
+    return sync
+
+
+def _health_view(sync):
+    status = sync.status()
+    last = status["last_sync_at"]
+    return {
+        "connected": not status["needs_authorization"],
+        "running": status["running"],
+        "last_sync_at": last.strftime("%Y-%m-%dT%H:%M:%SZ") if last else None,
+        "last_added": status["last_added"],
+        "last_error": status["last_error"],
+        "last_error_detail": status["last_error_detail"],
+        "label": health_sync_module.status_label(status, datetime.now(timezone.utc)),
+    }
+
+
+@bp.app_context_processor
+def health_context():
+    sync = current_app.health_sync
+    if sync is None or current_app.config.get("LAYOUT") != "phone":
+        return {}
+    return {"health": _health_view(sync)}
+
+
+@bp.route("/health/status")
+def health_status():
+    # Answers everywhere, so a page can ask; only the phone app has Apple Health.
+    if current_app.health_sync is None:
+        return jsonify({"available": False})
+    return jsonify({"available": True, **_health_view(current_app.health_sync)})
+
+
+@bp.route("/health/sync", methods=["POST"])
+def health_sync_now():
+    sync = _health_sync()
+    # Opening the app sends auto=1 and is spaced out; a pull or Sync now always reads.
+    started = sync.start(force=request.form.get("auto") != "1")
+    return jsonify({"started": started, **_health_view(sync)})
+
+
+@bp.route("/health/connect", methods=["POST"])
+def health_connect():
+    _health_sync().connect()
+    back = request.form.get("next", "")
+    return redirect(back if back.startswith("/") and not back.startswith("//") else url_for("main.dashboard"))
 
 
 # DS-24: the phone's fourth tab. The desktop sidebar already lists these screens.

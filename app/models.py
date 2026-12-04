@@ -10,6 +10,7 @@ from sqlalchemy import (
     ForeignKey,
     Integer,
     JSON,
+    LargeBinary,
     String,
     Text,
 )
@@ -124,6 +125,26 @@ class UserSettings(Base):
 
 # Kept apart from user_settings: personal facts are set only by you, while the
 # coach may propose changes to this (with your OK).
+class HealthSyncState(Base):
+    """Where the phone's Apple Health sync got to (M5 #53). One row.
+
+    It lives in the database rather than the app's settings so that bringing a
+    different database over starts the sync afresh; duplicates are skipped
+    either way.
+    """
+
+    __tablename__ = "health_sync_state"
+
+    id = Column(Integer, primary_key=True)
+    # HealthKit's opaque anchor: ask with it and only newer workouts come back.
+    anchor = Column(LargeBinary, nullable=True)
+    last_sync_at = Column(DateTime, nullable=True)
+    last_added = Column(Integer, nullable=True)
+    last_error = Column(Text, nullable=True)
+    # The traceback behind last_error: on a phone it is the only place to read it.
+    last_error_detail = Column(Text, nullable=True)
+
+
 class TrainingProfile(Base):
     __tablename__ = "coach_profile"
 

@@ -96,6 +96,10 @@ COACH_TABLES = {
     "coach_conversations",
 }
 
+# Added after the coach work, outside it: the coach's down migration must leave
+# them alone. health_sync_state holds where the Apple Health sync got to (M5 #53).
+LATER_TABLES = {"health_sync_state"}
+
 
 def _populate_coach(engine):
     session = sessionmaker(bind=engine)()
@@ -116,7 +120,7 @@ def test_create_app_migrates_coach_tables_up():
 
 
 def test_every_coach_table_uses_the_coach_prefix():
-    coach_tables = {name for name in Base.metadata.tables if name not in PRE_COACH_TABLES}
+    coach_tables = {name for name in Base.metadata.tables if name not in PRE_COACH_TABLES | LATER_TABLES}
 
     assert coach_tables == COACH_TABLES
 
@@ -130,7 +134,7 @@ def test_coach_down_drops_only_coach_tables():
 
     drop_coach_tables(engine)
 
-    assert set(inspect(engine).get_table_names()) == PRE_COACH_TABLES
+    assert set(inspect(engine).get_table_names()) == PRE_COACH_TABLES | LATER_TABLES
     assert _dump(engine) == before
 
 
@@ -356,3 +360,23 @@ def test_a_database_without_coach_messages_gets_no_conversation():
 
     with engine.connect() as conn:
         assert conn.execute(text("SELECT COUNT(*) FROM coach_conversations")).scalar() == 0
+
+
+def test_an_existing_health_sync_table_gains_the_error_detail_column():
+    # The first TestFlight builds (#53) made the table without it.
+    engine = _engine()
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "CREATE TABLE health_sync_state (id INTEGER PRIMARY KEY, anchor BLOB, "
+                "last_sync_at DATETIME, last_added INTEGER, last_error TEXT)"
+            )
+        )
+        conn.execute(text("INSERT INTO health_sync_state (id, last_error) VALUES (1, 'it broke')"))
+
+    create_app({"TESTING": True, "ENGINE": engine})
+
+    columns = {c["name"] for c in inspect(engine).get_columns("health_sync_state")}
+    assert "last_error_detail" in columns
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT last_error FROM health_sync_state")).scalar() == "it broke"
