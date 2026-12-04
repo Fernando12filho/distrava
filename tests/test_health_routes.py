@@ -5,12 +5,13 @@ The phone's HealthKit is tests/simulated_healthkit.py; syncs run inline here
 (the app runs them on a background thread)."""
 
 import re
+from html import unescape
 from datetime import datetime
 
 import pytest
 
 from app import create_app
-from app.models import Activity
+from app.models import Activity, HealthSyncState
 from simulated_export import Workout
 from simulated_healthkit import FakeHealthKit
 
@@ -144,6 +145,22 @@ def test_after_a_failed_sync_more_shows_what_went_wrong_and_can_copy_it(phone, h
     details = re.search(r"<textarea[^>]*data-health-detail[^>]*>(.*?)</textarea>", html, re.S)
     assert details and "Traceback" in details.group(1) and "in workout_samples" in details.group(1)
     assert re.search(r"<button[^>]*data-copy-health-detail[^>]*>\s*Copy details", html)
+
+
+def test_after_a_sync_that_never_finished_more_offers_to_try_again(phone, health, db_session):
+    # What a sync cut off by the phone leaves behind: started, never finished.
+    _connected(phone, health)
+    db_session.add(HealthSyncState(sync_started_at=datetime(2026, 12, 4, 18, 0)))
+    db_session.commit()
+
+    assert phone.get("/health/status").get_json()["interrupted"] is True
+    assert phone.post("/health/sync", data={"auto": "1"}).get_json()["started"] is False
+    html = phone.get("/more").get_data(as_text=True)
+    assert "last sync didn't finish" in unescape(html)
+    assert re.search(r"<button[^>]*data-health-sync[^>]*>\s*Try again", html)
+
+    assert phone.post("/health/sync").get_json()["started"] is True
+    assert db_session.query(Activity).count() == 2
 
 
 def test_more_shows_no_error_details_after_a_good_sync(phone, health):

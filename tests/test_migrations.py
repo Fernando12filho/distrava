@@ -362,7 +362,7 @@ def test_a_database_without_coach_messages_gets_no_conversation():
         assert conn.execute(text("SELECT COUNT(*) FROM coach_conversations")).scalar() == 0
 
 
-def test_an_existing_health_sync_table_gains_the_error_detail_column():
+def test_an_existing_health_sync_table_gains_the_error_detail_and_started_columns():
     # The first TestFlight builds (#53) made the table without it.
     engine = _engine()
     with engine.begin() as conn:
@@ -377,6 +377,6 @@ def test_an_existing_health_sync_table_gains_the_error_detail_column():
     create_app({"TESTING": True, "ENGINE": engine})
 
     columns = {c["name"] for c in inspect(engine).get_columns("health_sync_state")}
-    assert "last_error_detail" in columns
+    assert {"last_error_detail", "sync_started_at"} <= columns
     with engine.connect() as conn:
         assert conn.execute(text("SELECT last_error FROM health_sync_state")).scalar() == "it broke"

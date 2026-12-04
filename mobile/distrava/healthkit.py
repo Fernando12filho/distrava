@@ -40,8 +40,8 @@ class IOSHealthKit:
         if self._hk.is_available():
             self._hk.request_authorization()
 
-    def workouts_since(self, anchor):
-        return self._hk.anchored_workouts(anchor)
+    def workouts_since(self, anchor, limit):
+        return self._hk.anchored_workouts(anchor, limit)
 
     def workout_samples(self, summary):
         start, end = summary["start"], summary["end"]
@@ -213,7 +213,7 @@ class RubiconHealthKit:
         # Read everything now: HealthKit's objects aren't kept past the handler.
         return [self._summary(w) for w in self._items(added)], self._archive_anchor(self._wrap(new_anchor))
 
-    def anchored_workouts(self, anchor):
+    def anchored_workouts(self, anchor, limit):
         anchor_object = self._unarchive_anchor(anchor) if anchor else None
 
         def start(finish, fail, guarded):
@@ -225,7 +225,7 @@ class RubiconHealthKit:
 
             self._handler = self._block(guarded(handler), None, self._id, self._id, self._id, self._id, self._id)
             query = self._cls("HKAnchoredObjectQuery").alloc().initWithType_predicate_anchor_limit_resultsHandler_(
-                self.workout_type, None, anchor_object, 0, self._handler
+                self.workout_type, None, anchor_object, limit, self._handler
             )
             self.store.executeQuery_(query)
 

@@ -259,10 +259,10 @@ def test_sync_now_shows_it_is_working_then_says_when(browser, health_server, hea
     page.wait_for_selector("[data-health-status]:has-text('synced just now')")
     original = health.workouts_since
 
-    def slow(anchor):
+    def slow(anchor, limit=None):
         import time
         time.sleep(1.0)
-        return original(anchor)
+        return original(anchor, limit)
 
     health.workouts_since = slow
     page.tap("[data-health-sync]")

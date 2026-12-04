@@ -27,6 +27,11 @@ from app.models import Activity, HealthSyncState
 # Apple Health waking the app always reads.
 AUTO_SYNC_SPACING = timedelta(minutes=5)
 
+# Workouts read from Apple Health at a time. Years of history read at once
+# closed the app on the phone; a batch at a time keeps memory small, and each
+# finished batch is kept even if the app is closed partway.
+BATCH = 25
+
 # HKWorkoutActivityType raw values, named as an export names them
 # ("HKWorkoutActivityTypeRunning" → "Running" → "Run").
 _HK_ACTIVITY_NAMES = {
@@ -127,6 +132,8 @@ def status_label(status, now):
         return "Apple Health · not connected"
     if status["running"]:
         return "Apple Health · syncing…"
+    if status["interrupted"]:
+        return "Apple Health · last sync didn't finish"
     if status["last_error"]:
         return "Apple Health · couldn't sync, pull to try again"
     last = status["last_sync_at"]
@@ -159,6 +166,10 @@ class HealthSync:
     # Starting --------------------------------------------------------------
     def start(self, force=False):
         """Runs a sync in the background. False if one is running or one ran moments ago."""
+        # A sync the phone cut off isn't retried by itself: if it is what closes
+        # the app, the app would close on every opening. A pull or Try again does.
+        if not force and self.status()["interrupted"]:
+            return False
         with self._lock:
             now = self.now()
             if self._running:
@@ -196,42 +207,53 @@ class HealthSync:
             if state is None:
                 state = HealthSyncState()
                 db.add(state)
-                db.commit()
+            state.sync_started_at = self._utc_now()
+            db.commit()
             result = {"added": 0, "skipped": 0}
             try:
-                summaries, next_anchor = self.source.workouts_since(state.anchor)
-                for summary in sorted(summaries, key=lambda s: s["start"]):
-                    w = _workout(summary)
-                    if _already_there(db, w):
-                        result["skipped"] += 1
-                        continue
-                    stream = _stream(summary, self.source.workout_samples(summary))
-                    if parser.persist_apple_workout(db, w, stream):
-                        result["added"] += 1
-                    else:
-                        result["skipped"] += 1
+                while True:
+                    summaries, next_anchor = self.source.workouts_since(state.anchor, BATCH)
+                    for summary in sorted(summaries, key=lambda s: s["start"]):
+                        w = _workout(summary)
+                        if _already_there(db, w):
+                            result["skipped"] += 1
+                            continue
+                        stream = _stream(summary, self.source.workout_samples(summary))
+                        if parser.persist_apple_workout(db, w, stream):
+                            result["added"] += 1
+                        else:
+                            result["skipped"] += 1
+                    # Kept after every batch: a sync cut off later starts from here.
+                    state.anchor = next_anchor
+                    db.commit()
+                    if len(summaries) < BATCH:
+                        break
                 parser.record_resting_hr(
                     db, self.source.resting_heart_rates(training_rules.RESTING_HR_WINDOW_DAYS)
                 )
             except Exception as error:  # noqa: BLE001 — any bridge failure is reported, never raised
                 db.rollback()
-                # The anchor stays where it was: the next sync asks again, and
-                # what this one saved is skipped as already there.
+                # The anchor stays after the last finished batch: the next sync
+                # asks again from there, and what this one saved is skipped.
                 state.last_error = str(error)
                 state.last_error_detail = f"{self.now().astimezone(timezone.utc):%Y-%m-%d %H:%M:%S} UTC\n{traceback.format_exc()}"
                 # Printed so the phone's system log has it too (Console.app on a Mac).
                 print(state.last_error_detail, file=sys.stderr)
+                state.sync_started_at = None
                 db.commit()
                 return {**result, "error": str(error)}
-            state.anchor = next_anchor
-            state.last_sync_at = self.now().astimezone(timezone.utc).replace(tzinfo=None)
+            state.last_sync_at = self._utc_now()
             state.last_added = result["added"]
             state.last_error = None
             state.last_error_detail = None
+            state.sync_started_at = None
             db.commit()
             return result
         finally:
             db.close()
+
+    def _utc_now(self):
+        return self.now().astimezone(timezone.utc).replace(tzinfo=None)
 
     # Status ----------------------------------------------------------------
     def status(self):
@@ -247,6 +269,8 @@ class HealthSync:
                 "last_added": state.last_added if state else None,
                 "last_error": state.last_error if state else None,
                 "last_error_detail": state.last_error_detail if state else None,
+                # Started and never finished, and not running now: the phone closed the app mid-sync.
+                "interrupted": bool(state and state.sync_started_at) and not running,
             }
         finally:
             db.close()

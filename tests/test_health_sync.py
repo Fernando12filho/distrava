@@ -145,6 +145,8 @@ def test_a_failed_sync_keeps_its_place_and_the_next_one_finishes_the_job():
 
     assert result["error"] == "HealthKit query failed"
     assert sync.status()["last_error"] == "HealthKit query failed"
+    # An error the sync caught ends it; only the phone closing the app leaves it unfinished.
+    assert sync.status()["interrupted"] is False
     assert factory().query(HealthSyncState).one().anchor is None
     assert len(_rows(factory)) == 1
 
@@ -247,3 +249,100 @@ def test_only_one_sync_runs_at_a_time():
 
     held[0]()
     assert sync.status()["running"] is False
+
+
+# Years of history (found on TestFlight: the first sync read everything at once
+# and the app closed partway, then started over on every opening) -----------------
+
+
+def _years(count):
+    """`count` runs, one every three days, oldest first."""
+    first = datetime(2022, 1, 3, 7, 0)
+    return [Workout("Run", first + timedelta(days=3 * n), 30.0, km=5.0) for n in range(count)]
+
+
+class Crash(BaseException):
+    """The app being closed by iOS mid-sync: nothing after it runs, no except clause catches it."""
+
+
+def test_a_long_history_is_read_in_batches_each_one_saved_as_it_goes():
+    source = FakeHealthKit(_years(2 * health_sync.BATCH + 10))
+    sync, factory = _sync(source)
+
+    result = sync.run()
+
+    assert result == {"added": 2 * health_sync.BATCH + 10, "skipped": 0}
+    assert source.anchors_asked == [None, str(health_sync.BATCH).encode(), str(2 * health_sync.BATCH).encode()]
+    assert source.limits_asked == [health_sync.BATCH] * 3
+    assert factory().query(HealthSyncState).one().anchor == str(2 * health_sync.BATCH + 10).encode()
+
+
+def test_when_the_app_closes_mid_sync_the_finished_batches_are_kept():
+    source = FakeHealthKit(_years(2 * health_sync.BATCH))
+    source.crash_samples_for = {f"uuid-{health_sync.BATCH + 3}"}
+    source.crash_with = Crash
+    sync, factory = _sync(source)
+
+    with pytest.raises(Crash):
+        sync.run()
+
+    assert factory().query(HealthSyncState).one().anchor == str(health_sync.BATCH).encode()
+    assert len(_rows(factory)) == health_sync.BATCH + 3
+
+    # The next opening of the app: a fresh process, the same database.
+    source.crash_samples_for = set()
+    again, _ = _sync(source, factory)
+    assert again.run() == {"added": health_sync.BATCH - 3, "skipped": 3}
+    assert len(_rows(factory)) == 2 * health_sync.BATCH
+
+
+# No crash loop: a sync that never finished isn't started again by itself ----------
+
+
+def _crashed_once():
+    source = FakeHealthKit([RUN, LIFT])
+    source.crash_samples_for = {"uuid-0"}
+    source.crash_with = Crash
+    sync, factory = _sync(source)
+    with pytest.raises(Crash):
+        sync.start(force=True)
+    source.crash_samples_for = set()
+    return source, factory
+
+
+def test_after_a_sync_that_never_finished_opening_the_app_does_not_start_another():
+    source, factory = _crashed_once()
+    reopened, _ = _sync(source, factory)
+
+    assert reopened.start() is False
+    status = reopened.status()
+    assert status["interrupted"] is True
+    assert health_sync.status_label(status, NOW) == "Apple Health · last sync didn't finish"
+
+
+def test_trying_again_by_hand_finishes_it_and_syncs_resume_by_themselves():
+    source, factory = _crashed_once()
+    reopened, _ = _sync(source, factory)
+
+    assert reopened.start(force=True) is True
+
+    assert reopened.status()["interrupted"] is False
+    assert len(_rows(factory)) == 2
+    assert reopened.start() is True
+
+
+def test_a_sync_running_now_is_not_taken_for_an_unfinished_one():
+    held = []
+    sync = health_sync.HealthSync(FakeHealthKit([RUN]), _factory(), now=lambda: NOW, runner=held.append)
+    sync.start(force=True)
+    seen = {}
+    original = sync.source.workouts_since
+
+    def look(anchor, limit=None):
+        seen.update(sync.status())
+        return original(anchor, limit)
+
+    sync.source.workouts_since = look
+    held[0]()
+
+    assert seen["running"] is True and seen["interrupted"] is False

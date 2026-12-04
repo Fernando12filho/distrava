@@ -26,6 +26,10 @@ class FakeHealthKit:
         self.anchors_asked = []
         self.samples_asked = []
         self.fail_samples_for = set()
+        # The phone closing the app mid-sync: raised from workout_samples.
+        self.crash_samples_for = set()
+        self.crash_with = None
+        self.limits_asked = []
 
     # Authorization -------------------------------------------------------
     def needs_authorization(self):
@@ -35,11 +39,14 @@ class FakeHealthKit:
         self.authorized = True
 
     # Workouts --------------------------------------------------------------
-    def workouts_since(self, anchor):
-        """Workouts added after `anchor` (None: all), and the anchor to ask with next."""
+    def workouts_since(self, anchor, limit=None):
+        """Up to `limit` workouts added after `anchor` (None: from the start), and
+        the anchor to ask with next, as HealthKit's anchored query answers."""
         self.anchors_asked.append(anchor)
+        self.limits_asked.append(limit)
         seen = int(anchor.decode()) if anchor else 0
-        return [self._summary(i, w) for i, w in enumerate(self.workouts) if i >= seen], str(len(self.workouts)).encode()
+        upto = len(self.workouts) if limit is None else min(len(self.workouts), seen + limit)
+        return [self._summary(i, self.workouts[i]) for i in range(seen, upto)], str(upto).encode()
 
     def _summary(self, index, w):
         start = _epoch(w.start, w.offset_hours)
@@ -58,6 +65,8 @@ class FakeHealthKit:
 
     def workout_samples(self, summary):
         self.samples_asked.append(summary["uuid"])
+        if summary["uuid"] in self.crash_samples_for:
+            raise self.crash_with()
         if summary["uuid"] in self.fail_samples_for:
             raise RuntimeError("HealthKit query failed")
         w = self.workouts[int(summary["uuid"].split("-")[1])]

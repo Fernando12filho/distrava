@@ -143,6 +143,9 @@ class HealthSyncState(Base):
     last_error = Column(Text, nullable=True)
     # The traceback behind last_error: on a phone it is the only place to read it.
     last_error_detail = Column(Text, nullable=True)
+    # Set while a sync runs, cleared when it ends. Still set when the app opens:
+    # the phone closed it mid-sync, so it isn't started again by itself.
+    sync_started_at = Column(DateTime, nullable=True)
 
 
 class TrainingProfile(Base):

@@ -42,8 +42,8 @@ class FakeAdapter:
         self.asked += 1
         self.request_status_value = healthkit.UNNECESSARY
 
-    def anchored_workouts(self, anchor):
-        self.anchors.append(anchor)
+    def anchored_workouts(self, anchor, limit):
+        self.anchors.append((anchor, limit))
         return self.workouts, b"next-anchor"
 
     def quantity_samples(self, kind, start, end):
@@ -94,16 +94,16 @@ def test_without_health_data_on_the_device_there_is_nothing_to_connect():
 def test_workouts_come_with_the_next_anchor():
     adapter = FakeAdapter()
 
-    summaries, anchor = healthkit.IOSHealthKit(adapter).workouts_since(b"prev")
+    summaries, anchor = healthkit.IOSHealthKit(adapter).workouts_since(b"prev", 25)
 
-    assert adapter.anchors == [b"prev"]
+    assert adapter.anchors == [(b"prev", 25)]
     assert anchor == b"next-anchor"
     assert summaries[0]["uuid"] == "A1" and summaries[0]["utc_offset_minutes"] == -300
 
 
 def test_samples_join_both_distance_kinds_and_the_route():
     kit = healthkit.IOSHealthKit(FakeAdapter())
-    summary, = kit.workouts_since(None)[0]
+    summary, = kit.workouts_since(None, 25)[0]
 
     samples = kit.workout_samples(summary)
 
@@ -121,10 +121,10 @@ def test_resting_heart_rate_is_dated_on_the_phone():
 def test_a_healthkit_error_reaches_the_sync_as_an_error():
     adapter = FakeAdapter()
 
-    def broken(anchor):
+    def broken(anchor, limit):
         raise healthkit.HealthKitError("Authorization not determined")
 
     adapter.anchored_workouts = broken
 
     with pytest.raises(healthkit.HealthKitError, match="Authorization not determined"):
-        healthkit.IOSHealthKit(adapter).workouts_since(None)
+        healthkit.IOSHealthKit(adapter).workouts_since(None, 25)

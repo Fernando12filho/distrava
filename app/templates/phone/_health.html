@@ -25,7 +25,7 @@
       <div class="p-row-sub" data-health-status aria-live="polite">{{ health.label }}</div>
     </div>
     {% if health.connected %}
-    <button type="button" class="p-btn" data-health-sync>Sync now</button>
+    <button type="button" class="p-btn" data-health-sync>{{ "Try again" if health.interrupted else "Sync now" }}</button>
     {% else %}
     <form method="post" action="{{ url_for('main.health_connect') }}" data-saving-form data-busy-label="Waiting…">
       <input type="hidden" name="next" value="{{ url_for('main.more_page') }}" />

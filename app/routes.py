@@ -624,6 +624,7 @@ def _health_view(sync):
         "last_added": status["last_added"],
         "last_error": status["last_error"],
         "last_error_detail": status["last_error_detail"],
+        "interrupted": status["interrupted"],
         "label": health_sync_module.status_label(status, datetime.now(timezone.utc)),
     }
 
