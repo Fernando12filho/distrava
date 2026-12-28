@@ -66,6 +66,31 @@ def test_phone_config_hands_the_app_apple_health(tmp_path):
     assert isinstance(config["HEALTH_SOURCE"], healthkit.IOSHealthKit)
 
 
+def test_phone_config_says_which_version_was_built(tmp_path):
+    record = tmp_path / "_build.json"
+    record.write_text('{"branch": "dev", "commit": "2b8e6c0", "build": "202612042101"}')
+
+    config = phone_config(tmp_path / "fitness.db", env={}, build_info=record)
+
+    assert config["BUILD_VERSION"] == {"label": "dev · 2b8e6c0 · Dec 4", "build": "202612042101"}
+
+
+def test_a_build_from_no_branch_shows_the_commit(tmp_path):
+    record = tmp_path / "_build.json"
+    record.write_text('{"branch": null, "commit": "2b8e6c0", "build": "202612042101"}')
+
+    assert phone_config(tmp_path / "fitness.db", env={}, build_info=record)["BUILD_VERSION"]["label"] == "2b8e6c0 · Dec 4"
+
+
+@pytest.mark.parametrize("content", [None, "not json", "{}"])
+def test_without_a_readable_record_the_app_still_starts(tmp_path, content):
+    record = tmp_path / "_build.json"
+    if content is not None:
+        record.write_text(content)
+
+    assert phone_config(tmp_path / "fitness.db", env={}, build_info=record)["BUILD_VERSION"] is None
+
+
 def test_before_you_answer_the_question_it_needs_asking():
     assert healthkit.IOSHealthKit(FakeAdapter()).needs_authorization() is True
 

@@ -9,6 +9,7 @@ the repo; docs/ios-release.md explains each one.
 """
 
 import argparse
+import json
 import os
 import plistlib
 import subprocess
@@ -26,6 +27,8 @@ DOCS = "docs/ios-release.md"
 # HealthKit, read-only, with background delivery (M5 #53, #54). Briefcase's
 # Xcode project has no entitlements file, so it is applied when signing.
 ENTITLEMENTS = ROOT / "mobile" / "Distrava.entitlements"
+# Packaged with the phone shell, so More can say which version is running (#75).
+BUILD_INFO = ROOT / "mobile" / "distrava" / "_build.json"
 
 
 class ReleaseError(Exception):
@@ -129,6 +132,19 @@ def ensure_build_link(root, target):
     link.symlink_to(target)
 
 
+def write_build_info(root, path, number):
+    """Records the branch and commit being built: the phone has no git to ask."""
+
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=True).stdout.strip()
+
+    # Empty when building a bare commit rather than a branch.
+    branch = git("branch", "--show-current") or None
+    info = {"branch": branch, "commit": git("rev-parse", "--short=7", "HEAD"), "build": number}
+    Path(path).write_text(json.dumps(info))
+    return info
+
+
 def is_clean(porcelain_status):
     return porcelain_status.strip() == ""
 
@@ -215,6 +231,10 @@ def main(argv=None):
         _run([sys.executable, "-m", "pytest", "-q"], args.dry_run)
     if not PROJECT.exists():
         _run([*briefcase, "create", "iOS", "--no-input"], args.dry_run)
+    # Before Briefcase copies the sources into the Xcode project.
+    if not args.dry_run:
+        built = write_build_info(ROOT, BUILD_INFO, number)
+        print(f"Building {built['branch'] or 'no branch'} at {built['commit']}, build {number}", flush=True)
     # -r: requirements too, so a changed dependency can't ship stale.
     _run([*briefcase, "update", "iOS", "-r", "--no-input"], args.dry_run)
     _run(["plutil", "-replace", "CFBundleVersion", "-string", number, str(INFO_PLIST)], args.dry_run)

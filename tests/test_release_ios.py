@@ -221,3 +221,46 @@ def test_every_build_carries_the_info_settings_from_pyproject(tmp_path):
     written = plistlib.loads(plist.read_bytes())
     assert written["CFBundleName"] == "Distrava"
     assert "workouts" in written["NSHealthShareUsageDescription"]
+
+
+# Which version is on the phone (#75) -------------------------------------------
+
+
+def _repo(tmp_path):
+    import subprocess
+
+    def git(*args):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=tmp_path, check=True, capture_output=True)
+
+    git("init", "-b", "dev")
+    git("commit", "--allow-empty", "-m", "first")
+    return git
+
+
+def test_a_build_records_the_branch_and_commit_it_came_from(tmp_path):
+    import json
+    import subprocess
+
+    _repo(tmp_path)
+    head = subprocess.run(["git", "rev-parse", "--short=7", "HEAD"], cwd=tmp_path, capture_output=True, text=True).stdout.strip()
+
+    release_ios.write_build_info(tmp_path, tmp_path / "_build.json", "202612042101")
+
+    assert json.loads((tmp_path / "_build.json").read_text()) == {"branch": "dev", "commit": head, "build": "202612042101"}
+
+
+def test_a_build_from_no_branch_names_only_the_commit(tmp_path):
+    import json
+
+    git = _repo(tmp_path)
+    git("checkout", "--detach")
+
+    release_ios.write_build_info(tmp_path, tmp_path / "_build.json", "202612042101")
+
+    assert json.loads((tmp_path / "_build.json").read_text())["branch"] is None
+
+
+def test_the_recorded_version_is_never_committed():
+    # Otherwise every release would leave the repo with uncommitted changes and
+    # the next one would refuse to start.
+    assert "/mobile/distrava/_build.json" in (ROOT / ".gitignore").read_text().splitlines()

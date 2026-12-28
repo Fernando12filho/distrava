@@ -1,6 +1,6 @@
 # Plan — Distrava
 
-_Living document. Updated at the end of every piece of work. Last update: 2026-12-27._
+_Living document. Updated at the end of every piece of work. Last update: 2026-12-28._
 
 **See it visually:** open `docs/roadmap.html` in a browser. It is generated from
 this file (`python scripts/build_roadmap.py`), so the two never disagree.
@@ -149,6 +149,7 @@ _Distrava runs on your iPhone from the same Python code, with phone-made screens
 | ⬜ | MVP 3b. Apple Health in the background: workouts arrive before you open the app | HealthKit background delivery; after 3a works · #54 |
 | ⬜ | MVP 4. Choose your AI: Claude, GPT, an OpenAI-compatible endpoint or a local model | Key per provider in the keychain; research whether account sign-in is officially offered first; subscriptions the legitimate way through #33 (MCP) · #55 (sign-in research #67, GPT #68, compatible or local #69) |
 | 🔨 | Open source: MIT licence, README, no personal data in the repo | Licence done 2026-12-01 · #56 (README #70, personal figures #71) |
+| ✅ | More says which version is on the phone | 2026-12-28: branch, commit, day and TestFlight build number at the end of More (DS-26), recorded by the release script · #75 |
 | ⬜ | Android | Same code; needs Google's Android SDK licence accepted by you, then Health Connect for workouts · #72 |
 | ⬜ | Release script reads the App Store Connect key settings from `.env` | An expired Xcode login stopped an upload on 2026-12-04 · #73 |
 
@@ -308,6 +309,7 @@ From the research file's open questions. Each is asked when its milestone starts
 | 2026-12-04 | Your first sync on the iPhone said "couldn't sync". Found without the phone: the bridge to Apple Health is plain Python (rubicon), so I ran the same version on the Mac against real HealthKit and CoreLocation objects. Four reads were wrong on any device: the number of workouts in an answer and every date's time came back as functions, not values (so every sync stopped on its first answer), as did the phone's own time zone, and a route point's latitude and longitude have no names. All four fixed, with tests that run on real Apple objects on the Mac (`tests/test_ios_healthkit_objc.py`; rubicon added to the dev tools, Mac only). An error inside HealthKit's answer used to leave the sync waiting 2 minutes; it now fails at once with the real reason. And for next time: a failed sync keeps its full error (the traceback) — More shows "Last sync stopped: …" with Show details and Copy details (DS-25), and the same text goes to the phone's system log, readable in Console.app with the iPhone plugged in. Not yet checked: the queries on a real iPhone |
 | 2026-12-04 | Build `202612041901` uploaded (an Xcode login lapse first stopped the upload; your call: an App Store Connect API key, settings in `.env`, to do). On the iPhone the app then closed by itself soon after opening — sooner if you went straight to Activities — and started over each time. Crash reports not read yet. Your call, without waiting for them: (1) the sync reads Apple Health 25 workouts at a time and keeps its place after each batch, so years of history no longer arrive at once and a sync cut off partway continues where it stopped; (2) no crash loop: a sync the phone cut off isn't started again by itself — Today says "last sync didn't finish", More offers Try again, a pull retries. Apple's upload warnings: build with Xcode 27 before April 2027; the missing debug symbols for Python's parts only make crash reports inside Python's own code less readable |
 | 2026-12-27 | GitHub tidied so you can work one issue a day. Closed #7, #28, #42, #46 and #47 (built or decided). Split the big ones: #29 into #63–#65, #55 into #67–#69, #56 into #70–#71. New: goal phases #66, Android #72, release key #73, remaining phone designs #74. Still open on purpose: #10 (what Apple Health records for gym sessions) and #51 (do updates install by themselves?). Local `main` and `dev` caught up; five merged branches, three old worktrees and a duplicate stash removed; PR #48 closed, its work was already in `main` |
+| 2026-12-28 | Your call: `dev` is the version on your phone, `main` the stable one, updated from `dev`. Apple Health (PR #62) merged into `dev`; the build on your phone until now came from that branch. More now says which branch, commit and build is running (#75, DS-26). You reported the sync sometimes showing "syncing…" forever: recreated in four tests, fixes still to be agreed (#53) |
 
 ## 8. Waiting on
 

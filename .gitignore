@@ -51,6 +51,8 @@ build/
 /build
 /logs/
 /.briefcase/
+# Which commit an iPhone build came from, rewritten by scripts/release_ios.py
+/mobile/distrava/_build.json
 
 # ai-memory project marker (personal, per machine)
 .ai-memory.toml

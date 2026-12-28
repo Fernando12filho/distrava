@@ -21,4 +21,8 @@
   </a>
 </div>
 <div class="p-foot"><span class="status-dot"></span>Local-only · nothing leaves this phone</div>
+{% if build_version %}
+{# DS-26: the branch and commit this app was built from, and TestFlight's number for it. #}
+<div class="p-foot" data-build-version><div>{{ build_version.label }}<br />Build {{ build_version.build }}</div></div>
+{% endif %}
 {% endblock %}

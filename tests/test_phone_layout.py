@@ -153,6 +153,20 @@ def test_more_lists_the_other_screens(phone, has_data):
     assert "nothing leaves this phone" in html
 
 
+# DS-26 (#75): which version is on the phone.
+def test_more_says_which_version_is_running(phone):
+    phone.application.config["BUILD_VERSION"] = {"label": "dev · 2b8e6c0 · Dec 4", "build": "202612042101"}
+
+    html = phone.get("/more").get_data(as_text=True)
+
+    assert "dev · 2b8e6c0 · Dec 4" in html
+    assert "Build 202612042101" in html
+
+
+def test_more_shows_no_version_line_without_one(phone):
+    assert "data-build-version" not in phone.get("/more").get_data(as_text=True)
+
+
 def test_more_is_phone_only(client):
     response = client.get("/more")
 

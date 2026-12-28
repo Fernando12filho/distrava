@@ -665,7 +665,7 @@ def health_connect():
 def more_page():
     if current_app.config.get("LAYOUT") != "phone":
         return redirect(url_for("main.dashboard"))
-    return render_template("more.html")
+    return render_template("more.html", build_version=current_app.config.get("BUILD_VERSION"))
 
 
 @bp.route("/records")
