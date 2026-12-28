@@ -51,3 +51,6 @@ build/
 /build
 /logs/
 /.briefcase/
+
+# ai-memory project marker (personal, per machine)
+.ai-memory.toml
