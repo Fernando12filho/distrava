@@ -73,7 +73,7 @@
       <h1>Roadmap · M1 → M2 → M3 → M4 → M5</h1>
     </div>
     <div class="meta">
-      Updated 2026-12-01 · from plan.md
+      Updated 2026-12-27 · from plan.md
       <div class="legend"><span class="chip st-done">Done</span> <span class="chip st-in_progress">In progress</span> <span class="chip st-next">Next</span> <span class="chip st-todo">Not started</span> <span class="chip st-research">Needs research</span></div>
       <div class="legend"><span class="badge src-R">Research</span> <span class="badge src-Y">Your decision</span> <span class="badge src-S">Coach spec</span> <span class="badge src-A">Assumption</span></div>
     </div>
@@ -85,8 +85,8 @@
         <span class="mid">M1</span>
         <h2>Trust the data</h2>
         <p class="summary">Your imports are complete and every date, time and distance is right.</p>
-        <div class="progress"><span style="width:83%"></span></div>
-        <span class="count">10 / 12 done</span>
+        <div class="progress"><span style="width:92%"></span></div>
+        <span class="count">11 / 12 done</span>
       </header>
       <ul>
         <li class="item st-done">
@@ -144,10 +144,10 @@
           <span class="feature">Winter-time and travel start times are 1–2 h off</span>
           <span class="notes">low impact: 308 activities show 1 h late, 1 on the wrong day. Apple&#x27;s export writes all dates in the export-time offset; each workout&#x27;s own <code>HKTimeZone</code> tag fixes it. Needs <code>ai-jail --map /var/db/timezone</code> to verify · #16</span>
         </li>
-        <li class="item st-research">
-          <span class="chip st-research">Needs research</span>
+        <li class="item st-done">
+          <span class="chip st-done">Done</span>
           <span class="feature">Research: get data from devices into Distrava without a manual export</span>
-          <span class="notes">Shortcuts, Health Auto Export, a small iOS companion; incremental vs full re-import; what leaves the device · #7</span>
+          <span class="notes">Shortcuts, Health Auto Export, a small iOS companion; incremental vs full re-import; what leaves the device · decided: the iPhone app reads Apple Health itself (#53, #54) · #7</span>
         </li>
       </ul>
     </section>
@@ -293,8 +293,8 @@
         <span class="mid">M4</span>
         <h2>Coach &amp; trainer</h2>
         <p class="summary">Spec: <code>Distrava Coach — Use Cases, Decisions &amp; Test Plan.md</code>. Resumed 2026-10-21 (paused after step 4 on 2026-10-20): the rest of M3 needs a coach that can plan.</p>
-        <div class="progress"><span style="width:50%"></span></div>
-        <span class="count">8 / 16 done</span>
+        <div class="progress"><span style="width:56%"></span></div>
+        <span class="count">9 / 16 done</span>
       </header>
       <ul>
         <li class="item st-done">
@@ -345,17 +345,17 @@
         <li class="item st-todo">
           <span class="chip st-todo">Not started</span>
           <span class="feature">Phases and revision checks: the goal divided by months into phases (base, build, peak, recover); at the end of each phase code compares planned with done and the coach proposes maintain, adjust or re-plan; a log of what changed and why</span>
-          <span class="notes">From your diagram (2026-11-03). What goes in a phase and the revision thresholds are training advice, so they need research first; until then the strip counts weeks. Comes after 8b</span>
+          <span class="notes">From your diagram (2026-11-03). What goes in a phase and the revision thresholds are training advice, so they need research first; until then the strip counts weeks. Comes after 8b · #66</span>
         </li>
-        <li class="item st-in_progress">
-          <span class="chip st-in_progress">In progress</span>
+        <li class="item st-done">
+          <span class="chip st-done">Done</span>
           <span class="feature">8a. Agent loop: the coach reads what it needs, writes a plan you see live, asks you when something&#x27;s missing, and checks its own draft before showing it</span>
           <span class="notes">Like a coding agent, built for training: read tools (any week, history, goals, research rules, exercises by equipment), <code>check_plan</code> = the Week check on its draft, <code>update_plan</code> (the loading state), <code>ask_user</code> with option buttons. Writes still go to one preview you accept or undo. Step and cost caps per request. No web search: advice comes from the research file only. 2026-10-27, slice 1 of 5 done: the coach works in steps — changes build up in one draft, it can read any other week (<code>get_week</code>, read-only, never creates a week), and a request stops at 8 steps or $0.25, showing its draft only if it passes the Week check. Slice 4 partly done (#43): the coach&#x27;s steps show live and stay folded under each answer; its own to-do list (<code>update_plan</code>) done 2026-11-03. Slice 2 done: <code>check_plan</code> runs the Week check on its own draft — spacing clashes (marked new or already there), hard runs (RULE-WEEK-01), running distance vs your last 2 weeks (RULE-PROG-02) — and the coach is told to fix new clashes before finishing. Your call: adding sessions and drafts over several weeks come next (moved up from 8b), then the rest of 8a. 2026-10-29, slice 3 started: <code>search_rules</code> done — the coach looks up rules in <code>research/training-rules.md</code> (up to 3, with parameters, sources and caveats, plus popular rules the research rejects); a topic the file doesn&#x27;t cover answers &quot;not covered&quot;; a rule id the coach cites must be one it looked up. <code>search_exercises</code> done: catalog exercises by muscle group, equipment on hand (bodyweight always fits), category, or stand-ins for one exercise. <code>get_history</code> done: what you actually did between two dates (up to today, at most 12 weeks), week by week — runs, distance, time, other workouts, load from rated workouts, hard sets per muscle, coach sessions by status — and each workout. 2026-11-03: <code>update_plan</code> done — the coach&#x27;s short to-do list (at most 6 items) shows live above its steps, finished items struck through (DS-09); it never touches the draft and passes the number check. 2026-11-10: <code>get_goals</code> done — your goal, where its block stands, your profile and what you haven&#x27;t said yet; the goal, profile and what to avoid also go with every request (AC-22), history only through tools. <code>ask_user</code> done — the coach asks one question with 2 to 4 option buttons (or you type), the request pauses and your answer carries it on with the same draft and the same step and cost limits; an edit you make while it waits wins. 8a&#x27;s tools are complete · AC-14..18, AC-22 · #42</span>
         </li>
         <li class="item st-in_progress">
           <span class="chip st-in_progress">In progress</span>
           <span class="feature">8b. Plan toward your season goal: main + season goal, situation notes (travel, equipment, little time) with dates, add sessions, drafts over several weeks</span>
-          <span class="notes">2026-10-27, moved up (your call): the coach can add sessions to this week (<code>add_session</code>, checked like a manual add; volumes only from your past weeks or your words, never chosen by the AI; new sessions count in the spacing check; accept creates them, undo removes them exactly). Drafts over several weeks done: one request plans this week and up to 4 ahead; each change names its week; the preview shows on every week it touches; accept writes all or none (an edit in any of its weeks blocks it) and undo restores them all, byte-for-byte (AC-20). 2026-11-10: goal with an end date done (see the user path row). Next: situation notes with dates; the Week check by share of running time. Situation is never a fixed setting: you say it or the coach asks. Volumes from your recent weeks replace the 8 km default. RULE-WEEK-01..04, PROG-02, PROG-04; D2 decided 2026-10-29: by time. Goals on the Coach page, not Settings (your call 2026-11-10, replaces 2026-10-29). AC-19, AC-20 · #29</span>
+          <span class="notes">2026-10-27, moved up (your call): the coach can add sessions to this week (<code>add_session</code>, checked like a manual add; volumes only from your past weeks or your words, never chosen by the AI; new sessions count in the spacing check; accept creates them, undo removes them exactly). Drafts over several weeks done: one request plans this week and up to 4 ahead; each change names its week; the preview shows on every week it touches; accept writes all or none (an edit in any of its weeks blocks it) and undo restores them all, byte-for-byte (AC-20). 2026-11-10: goal with an end date done (see the user path row). Next: situation notes with dates; the Week check by share of running time. Situation is never a fixed setting: you say it or the coach asks. Volumes from your recent weeks replace the 8 km default. RULE-WEEK-01..04, PROG-02, PROG-04; D2 decided 2026-10-29: by time. Goals on the Coach page, not Settings (your call 2026-11-10, replaces 2026-10-29). AC-19, AC-20 · #29 (left: situation notes #63, Week check by time #64, default distances #65)</span>
         </li>
         <li class="item st-todo">
           <span class="chip st-todo">Not started</span>
@@ -384,8 +384,8 @@
         <span class="mid">M5</span>
         <h2>On your phone</h2>
         <p class="summary">Distrava runs on your iPhone from the same Python code, with phone-made screens. iOS first; Android once iOS works. MVP (2026-12-01): on your phone through TestFlight, your history on it, workouts from Apple Health arriving by themselves, your choice of AI.</p>
-        <div class="progress"><span style="width:20%"></span></div>
-        <span class="count">2 / 10 done</span>
+        <div class="progress"><span style="width:25%"></span></div>
+        <span class="count">3 / 12 done</span>
       </header>
       <ul>
         <li class="item st-done">
@@ -393,10 +393,15 @@
           <span class="feature">Spike: the app runs inside an iPhone app</span>
           <span class="notes">2026-12-01, iOS simulator (iPhone 17): Briefcase packages <code>app/</code> unchanged; a small shell (<code>mobile/distrava</code>) starts Flask on the phone&#x27;s own 127.0.0.1 and shows it in a web view. On a copy of your data the dashboard is up 2.3 s after launch; both run charts draw; the coach streams sentence by sentence. App 100 MB (Python 50, libraries 19, system modules 28, Distrava 0.9). Spike-only: a fake coach, and a start-page/probe option for checking without tapping · #46</span>
         </li>
-        <li class="item st-in_progress">
-          <span class="chip st-in_progress">In progress</span>
+        <li class="item st-done">
+          <span class="chip st-done">Done</span>
           <span class="feature">Phone layouts, separate from desktop</span>
           <span class="notes">Own templates and CSS for the phone, chosen when the phone app asks; first dashboard, activity, Coach (board as a day list, chat full screen), from a design mock first. 2026-12-01: clickable mockup <code>design_handoff_distrava/DISTRAVA Phone.mockup.html</code>, all 11 proposals approved (DS-14 … DS-24). Built so far: the phone shell (bottom tabs, large titles, no native title bar), Today, More, Activities (chips, rows by week, older workouts loading as you scroll — 2026-12-03, #60) and a run (stats grid, one chart at a time, zones bar, splits, best efforts, effort); and Coach (Week / Chat switch, days as a list, a bottom sheet per session with status, move, easy/hard, exercises, effort and set logging, week check and hard sets in one line, full-screen chat with streaming, the Coach tab pulsing on every page while the coach works). Screens without a phone design (Import, Records, Settings) open inside the shell. Not on the phone yet: the run&#x27;s route map; set logging works but has no phone design · #47</span>
+        </li>
+        <li class="item st-todo">
+          <span class="chip st-todo">Not started</span>
+          <span class="feature">Phone designs for Import, Records, Settings, set logging and the route map</span>
+          <span class="notes">They open inside the phone app but have no phone design yet · #74</span>
         </li>
         <li class="item st-done">
           <span class="chip st-done">Done</span>
@@ -426,17 +431,22 @@
         <li class="item st-todo">
           <span class="chip st-todo">Not started</span>
           <span class="feature">MVP 4. Choose your AI: Claude, GPT, an OpenAI-compatible endpoint or a local model</span>
-          <span class="notes">Key per provider in the keychain; research whether account sign-in is officially offered first; subscriptions the legitimate way through #33 (MCP) · #55</span>
+          <span class="notes">Key per provider in the keychain; research whether account sign-in is officially offered first; subscriptions the legitimate way through #33 (MCP) · #55 (sign-in research #67, GPT #68, compatible or local #69)</span>
         </li>
-        <li class="item st-todo">
-          <span class="chip st-todo">Not started</span>
+        <li class="item st-in_progress">
+          <span class="chip st-in_progress">In progress</span>
           <span class="feature">Open source: MIT licence, README, no personal data in the repo</span>
-          <span class="notes">#56</span>
+          <span class="notes">Licence done 2026-12-01 · #56 (README #70, personal figures #71)</span>
         </li>
         <li class="item st-todo">
           <span class="chip st-todo">Not started</span>
           <span class="feature">Android</span>
-          <span class="notes">Same code; needs Google&#x27;s Android SDK licence accepted by you, then Health Connect for workouts</span>
+          <span class="notes">Same code; needs Google&#x27;s Android SDK licence accepted by you, then Health Connect for workouts · #72</span>
+        </li>
+        <li class="item st-todo">
+          <span class="chip st-todo">Not started</span>
+          <span class="feature">Release script reads the App Store Connect key settings from <code>.env</code></span>
+          <span class="notes">An expired Xcode login stopped an upload on 2026-12-04 · #73</span>
         </li>
       </ul>
     </section>
@@ -460,7 +470,7 @@
         <tr><td><span class="chip st-next">Next</span></td><td>Try the coach once with your key (Coach page → &quot;Ask your coach…&quot;, e.g. &quot;move Thursday&#x27;s run to Saturday&quot;); each request is one Opus call, recorded in Settings with its cost</td><td class="muted">you</td></tr>
         <tr><td><span class="chip st-next">Next</span></td><td>Run the topic H follow-up prompt (end of <code>research/PROMPT.md</code>), save it as <code>research/training-rules-H.md</code></td><td class="muted">you</td></tr>
         <tr><td><span class="chip st-next">Next</span></td><td>Try Apple Health on your iPhone: after the next TestFlight build, Today → Connect Apple Health → Turn On All → Allow; your workouts since your last export should appear. Tell me what&#x27;s missing or doubled</td><td class="muted">you</td></tr>
-        <tr><td><span class="chip st-todo">Not started</span></td><td>Board columns (Projects kanban): the token has no <code>project</code> scope — run <code>gh auth refresh -s project</code> outside the jail, then I can move cards</td><td class="muted">you</td></tr>
+        <tr><td><span class="chip st-done">Done</span></td><td>Board access for the GitHub token (<code>project</code> scope)</td><td class="muted">you — done 2026-12-27</td></tr>
         <tr><td><span class="chip st-done">Done</span></td><td>Review the phone mockup (open <code>design_handoff_distrava/DISTRAVA Phone.mockup.html</code>): approve, change or drop P1–P11</td><td class="muted">you — all approved 2026-12-01</td></tr>
         <tr><td><span class="chip st-todo">Not started</span></td><td>Android, when we get there: accept Google&#x27;s Android SDK licence (Briefcase asks on <code>briefcase create android</code>)</td><td class="muted">you</td></tr>
         <tr><td><span class="chip st-done">Done</span></td><td>Before the app goes on your own iPhone: free Apple ID or the $99/year developer account?</td><td class="muted">you — developer account, 2026-12-01</td></tr>
