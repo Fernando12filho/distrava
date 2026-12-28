@@ -167,7 +167,7 @@ def _collect_workout_windows(xml_bytes):
 
 
 def _bucket_records(xml_bytes, windows, route_points_by_index=None):
-    buckets = [{} for _ in windows]
+    hr_by_window = [{} for _ in windows]
     distance_by_source = [{} for _ in windows]
     for _, elem in ET.iterparse(io.BytesIO(xml_bytes), events=("end",)):
         if elem.tag == "Record":
@@ -184,9 +184,27 @@ def _bucket_records(xml_bytes, windows, route_points_by_index=None):
                             source = elem.get("sourceName") or ""
                             distance_by_source[i].setdefault(source, {})[elapsed] = value
                         else:
-                            buckets[i].setdefault(elapsed, {})[metric] = value
+                            hr_by_window[i][elapsed] = value
                         break
         elem.clear()
+
+    route_points_by_index = route_points_by_index or {}
+    return [
+        build_stream(hr_by_window[i], distance_by_source[i], route_points_by_index.get(i, ()))
+        for i in range(len(windows))
+    ]
+
+
+def build_stream(hr_by_elapsed, distance_by_source, route_points=()):
+    """One workout's stream from its samples, keyed by seconds since its start.
+
+    Shared by export imports and the phone's Apple Health sync, so a workout
+    reads the same whichever way it arrived. Distance values are per-sample
+    intervals in metres, grouped by the device that logged them.
+    """
+    bucket = {}
+    for elapsed, value in hr_by_elapsed.items():
+        bucket.setdefault(elapsed, {})["hr"] = value
 
     # An iPhone and a Watch worn on the same run both log distance for it, so their
     # records interleave and summing all of them double-counts — the phone's sparse
@@ -194,50 +212,41 @@ def _bucket_records(xml_bytes, windows, route_points_by_index=None):
     # stream lurches forward by whole kilometres, which best_effort reads as an
     # impossibly fast split. Keep only the source that sampled the workout most
     # densely and drop the rest.
-    for i, by_source in enumerate(distance_by_source):
-        if not by_source:
-            continue
-        best_source = max(by_source, key=lambda s: len(by_source[s]))
-        for elapsed, value in by_source[best_source].items():
-            buckets[i].setdefault(elapsed, {})["distance"] = value
+    if distance_by_source:
+        best_source = max(distance_by_source, key=lambda s: len(distance_by_source[s]))
+        for elapsed, value in distance_by_source[best_source].items():
+            bucket.setdefault(elapsed, {})["distance"] = value
 
-    if route_points_by_index:
-        for i, points in route_points_by_index.items():
-            for p in points:
-                entry = buckets[i].setdefault(p["elapsed"], {})
-                entry["lat"] = p["lat"]
-                entry["lon"] = p["lon"]
-                if p["elevation"] is not None:
-                    entry["elevation"] = p["elevation"]
+    for p in route_points:
+        entry = bucket.setdefault(p["elapsed"], {})
+        entry["lat"] = p["lat"]
+        entry["lon"] = p["lon"]
+        if p["elevation"] is not None:
+            entry["elevation"] = p["elevation"]
 
-    streams = []
-    for bucket in buckets:
-        times = sorted(bucket.keys())
-        # Apple Health distance records report the distance covered within that
-        # record's own interval, not a running odometer total — accumulate them so
-        # the stream matches the cumulative shape km_splits/best_effort expect
-        # (already true for GPX imports, which sum haversine legs as they go).
-        cumulative_distance = 0.0
-        distances = []
-        for t in times:
-            interval = bucket[t].get("distance")
-            if interval is None:
-                distances.append(None)
-            else:
-                cumulative_distance += interval
-                distances.append(cumulative_distance)
-        streams.append(
-            {
-                "time": times,
-                "hr": [bucket[t].get("hr") for t in times],
-                "distance": distances,
-                "elevation": [bucket[t].get("elevation") for t in times],
-                "lat": [bucket[t].get("lat") for t in times],
-                "lon": [bucket[t].get("lon") for t in times],
-                "pace": [],
-            }
-        )
-    return streams
+    times = sorted(bucket.keys())
+    # Apple Health distance records report the distance covered within that
+    # record's own interval, not a running odometer total — accumulate them so
+    # the stream matches the cumulative shape km_splits/best_effort expect
+    # (already true for GPX imports, which sum haversine legs as they go).
+    cumulative_distance = 0.0
+    distances = []
+    for t in times:
+        interval = bucket[t].get("distance")
+        if interval is None:
+            distances.append(None)
+        else:
+            cumulative_distance += interval
+            distances.append(cumulative_distance)
+    return {
+        "time": times,
+        "hr": [bucket[t].get("hr") for t in times],
+        "distance": distances,
+        "elevation": [bucket[t].get("elevation") for t in times],
+        "lat": [bucket[t].get("lat") for t in times],
+        "lon": [bucket[t].get("lon") for t in times],
+        "pace": [],
+    }
 
 
 def parse_apple_health_xml(xml_bytes):
@@ -248,7 +257,7 @@ def parse_apple_health_xml(xml_bytes):
     return windows
 
 
-def _make_dedup_key(activity_type, start_time, duration_seconds):
+def make_dedup_key(activity_type, start_time, duration_seconds):
     raw = f"{activity_type}|{start_time.isoformat()}|{duration_seconds}"
     return hashlib.sha256(raw.encode()).hexdigest()
 
@@ -270,7 +279,7 @@ def _persist_activity(
     utc_offset_minutes=None,
     refresh_existing=None,
 ):
-    dedup_key = _make_dedup_key(activity_type, start_time, duration_seconds)
+    dedup_key = make_dedup_key(activity_type, start_time, duration_seconds)
     existing = db_session.query(Activity).filter_by(dedup_key=dedup_key).first()
     if existing:
         # Re-importing an Apple Health export is how rows imported earlier get
@@ -403,7 +412,7 @@ def record_observed_max_hr(db_session, held):
         db_session.commit()
 
 
-def _record_resting_hr(db_session, readings):
+def record_resting_hr(db_session, readings):
     recent = analytics.recent_resting_hr(readings, training_rules.RESTING_HR_WINDOW_DAYS)
     if recent is None:
         return
@@ -430,6 +439,41 @@ def _maybe_set_birth_year(db_session, me_attrs):
     if settings.birth_year is None:
         settings.birth_year = birth_year
         db_session.commit()
+
+
+def persist_apple_workout(db_session, w, stream):
+    """Saves one Apple Health workout; False if it was already there.
+
+    `w` holds the workout's own summary (type, UTC times, offset, distance, the
+    watch's HR average and maximum); an export and the phone's sync both fill it.
+    """
+    hr_values = [v for v in stream["hr"] if v is not None]
+    has_elevation = any(v is not None for v in stream["elevation"])
+    sample_avg_hr = (sum(hr_values) / len(hr_values)) if hr_values else None
+    sample_max_hr = max(hr_values) if hr_values else None
+    return _persist_activity(
+        db_session,
+        activity_type=w["activity_type"],
+        start_time=w["start_time"],
+        end_time=w["end_time"],
+        duration_seconds=w["duration_seconds"],
+        distance_meters=w["distance_meters"],
+        avg_hr=w["summary_avg_hr"] if w["summary_avg_hr"] is not None else sample_avg_hr,
+        max_hr=w["summary_max_hr"] if w["summary_max_hr"] is not None else sample_max_hr,
+        elevation_gain_meters=(
+            analytics.elevation_gain_from_stream(stream["time"], stream["elevation"]) if has_elevation else None
+        ),
+        source="apple_health",
+        source_id=None,
+        source_device=w.get("source_device"),
+        stream_data=stream,
+        utc_offset_minutes=w["utc_offset_minutes"],
+        refresh_existing={
+            "utc_offset_minutes": w["utc_offset_minutes"],
+            "avg_hr": w["summary_avg_hr"],
+            "max_hr": w["summary_max_hr"],
+        },
+    )
 
 
 def import_apple_health_zip(zip_path, db_session):
@@ -460,42 +504,13 @@ def import_apple_health_zip(zip_path, db_session):
     imported = 0
     skipped = 0
     for w, stream in zip(windows, streams):
-        hr_values = [v for v in stream["hr"] if v is not None]
-        has_elevation = any(v is not None for v in stream["elevation"])
-        sample_avg_hr = (sum(hr_values) / len(hr_values)) if hr_values else None
-        sample_max_hr = max(hr_values) if hr_values else None
-        created = _persist_activity(
-            db_session,
-            activity_type=w["activity_type"],
-            start_time=w["start_time"],
-            end_time=w["end_time"],
-            duration_seconds=w["duration_seconds"],
-            distance_meters=w["distance_meters"],
-            avg_hr=w["summary_avg_hr"] if w["summary_avg_hr"] is not None else sample_avg_hr,
-            max_hr=w["summary_max_hr"] if w["summary_max_hr"] is not None else sample_max_hr,
-            elevation_gain_meters=(
-                analytics.elevation_gain_from_stream(stream["time"], stream["elevation"])
-                if has_elevation
-                else None
-            ),
-            source="apple_health",
-            source_id=None,
-            source_device=w.get("source_device"),
-            stream_data=stream,
-            utc_offset_minutes=w["utc_offset_minutes"],
-            refresh_existing={
-                "utc_offset_minutes": w["utc_offset_minutes"],
-                "avg_hr": w["summary_avg_hr"],
-                "max_hr": w["summary_max_hr"],
-            },
-        )
-        if created:
+        if persist_apple_workout(db_session, w, stream):
             imported += 1
         else:
             skipped += 1
 
     _maybe_set_birth_year(db_session, me_attrs)
-    _record_resting_hr(db_session, me_attrs.get("resting_hr", []))
+    record_resting_hr(db_session, me_attrs.get("resting_hr", []))
     return {"imported": imported, "skipped": skipped}
 
 

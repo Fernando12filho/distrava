@@ -1,8 +1,10 @@
 {% extends "base.html" %}
+{% import "phone/_health.html" as healthkit %}
 {% block title %}Activities{% endblock %}
 {% block phone_head %}
   <div class="p-eyebrow">{{ total }} workout{{ 's' if total != 1 }}</div>
   <h1 class="p-title">Activities</h1>
+  {% if health and health.connected %}{{ healthkit.status_line(health) }}{% endif %}
 {% endblock %}
 
 {% block content %}

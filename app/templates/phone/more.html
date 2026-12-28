@@ -1,8 +1,10 @@
 {% extends "base.html" %}
+{% import "phone/_health.html" as healthkit %}
 {% block title %}More{% endblock %}
 {% block phone_head %}<h1 class="p-title">More</h1>{% endblock %}
 
 {% block content %}
+{% if health %}{{ healthkit.more_row(health) }}{% endif %}
 {# DS-24: the screens the desktop sidebar lists after Coach. #}
 <div class="p-rows">
   <a class="p-row" href="{{ url_for('main.import_page') }}">
