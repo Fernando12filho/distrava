@@ -1,8 +1,10 @@
 {% extends "base.html" %}
+{% import "phone/_health.html" as healthkit %}
 {% block title %}More{% endblock %}
 {% block phone_head %}<h1 class="p-title">More</h1>{% endblock %}
 
 {% block content %}
+{% if health %}{{ healthkit.more_row(health) }}{% endif %}
 {# DS-24: the screens the desktop sidebar lists after Coach. #}
 <div class="p-rows">
   <a class="p-row" href="{{ url_for('main.import_page') }}">
@@ -19,4 +21,8 @@
   </a>
 </div>
 <div class="p-foot"><span class="status-dot"></span>Local-only · nothing leaves this phone</div>
+{% if build_version %}
+{# DS-26: the branch and commit this app was built from, and TestFlight's number for it. #}
+<div class="p-foot" data-build-version><div>{{ build_version.label }}<br />Build {{ build_version.build }}</div></div>
+{% endif %}
 {% endblock %}

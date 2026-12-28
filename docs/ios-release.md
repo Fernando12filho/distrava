@@ -49,6 +49,17 @@ export ASC_ISSUER_ID=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
 
 Both or neither: with only one the script stops and says which is missing.
 
+## Which version is on the phone
+
+- The script builds **the branch open in the folder you run it from**. It prints
+  the branch and commit before building. Pushing to GitHub changes nothing on
+  the phone.
+- `dev` is the version on the phone; `main` is the stable one, updated from
+  `dev` once it works well there. Each issue gets its own branch, merged into `dev`.
+- In the app, More shows the branch, commit, day (UTC) and build number, e.g.
+  `dev · 2b8e6c0 · Dec 4`. Builds made before 2026-12-28 don't show it.
+- To go back: TestFlight → Distrava → Previous Builds. A build lasts 90 days.
+
 ## Each release
 
 In a terminal **outside ai-jail** (Xcode needs the login keychain, your
@@ -56,6 +67,7 @@ account and the network), with everything committed:
 
 ```sh
 cd ~/Desktop/Fernando/strava-copy
+git switch dev && git pull                         # the version to put on the phone
 .venv/bin/python scripts/release_ios.py            # tests, build, sign, upload
 .venv/bin/python scripts/release_ios.py --dry-run  # only print the steps
 ```
