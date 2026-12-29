@@ -76,10 +76,10 @@ MAX_HARD_RUNS_PER_WEEK = 2  # range 1–2 at 3–4 runs/wk; up to 3 above 5
 MIN_HOURS_BETWEEN_HARD_RUNS = 48  # range 48–72
 
 # RULE-REC-01: gap before the same muscle group is trained hard again.
-MIN_HOURS_SAME_MUSCLE_HARD = 48  # range 48–72, expert opinion
+MIN_HOURS_SAME_MUSCLE_HARD = 48  # range 48–72, weak–moderate evidence
 
 # RULE-REC-04 + decision D4: no hard legs in the 24 h before a hard run.
-MIN_HOURS_HARD_LEGS_BEFORE_HARD_RUN = 24  # range 24–48, expert opinion
+MIN_HOURS_HARD_LEGS_BEFORE_HARD_RUN = 24  # range 24–48, weak evidence
 
 # RULE-WEEK-01: most running easy. By session count (planned runs have no
 # heart-rate time yet), so a note appears only when more runs are hard than

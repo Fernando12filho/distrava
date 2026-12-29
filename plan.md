@@ -214,6 +214,7 @@ Received 2026-10-20: `research/training-rules.md` — 30 rules, from the prompt 
 | ✅ | F. Mobility, stretching, meditation — RULE-MOB-01..03 | M3 |
 | ✅ | G. Post-workout check-in — RULE-CHECK-01..02 | M4 step 10 |
 | ⬜ | ACSM 2026 resistance-training update (replaces the 2009 stand) | check before the weekly hard-sets view · #24 |
+| ✅ | Recovery alerts by effort, and how recovered you feel — RULE-REC-05, RULE-CHECK-03 (REC-01, 02 and 04 now cite measured recovery) | 2026-12-29; not built in the app yet · #86 |
 | ⏭ | H. Goals the research doesn't cover yet: monthly half marathons building to monthly marathons or 30 km, rep ranges per exercise, gaining weight (surplus, rate), running + muscle gain together, height/weight as inputs, weigh-in trends; also covers the ACSM 2026 check (#24) | prompt written 2026-10-20, rewritten around your goal 2026-11-10, waiting for you to run it; needed before the coach can plan your example goal (M4) |
 
 ## 6. Decisions needed
@@ -318,6 +319,7 @@ From the research file's open questions. Each is asked when its milestone starts
 | 2026-12-28 | Released to your iPhone and working. Closed #10, #16, #51, #75, #79 and #81. Next, your call: how the coach connects to an AI (#55, #33) |
 | 2026-12-28 | Your call (#67): Claude keeps using your own API key, since Anthropic doesn't allow plan sign-in in other apps; ChatGPT sign-in stays an option for #68. You are testing the coach yourself now |
 | 2026-12-29 | Your first coach test on the phone: 11 findings. The four bugs and the preview link are fixed (#83). Still to do: reasons under each session, a history page for questions and cost, and research on sets and reps, muscle balance and exercise pictures |
+| 2026-12-29 | You approved recovery alerts as rules once checked: citations confirmed, two more studies added, so "to failure" is 72 h with a range up to 96 h (#86). Your direction: the app tracks, organizes, gives ideas and insights, and alerts when a muscle may need recovery; a skipped session is normal |
 
 ## 8. Waiting on
 
