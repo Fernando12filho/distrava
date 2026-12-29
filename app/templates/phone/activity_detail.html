@@ -10,14 +10,14 @@
 {% block content %}
 <div data-activity-id="{{ activity.id }}">
 
-{# DS-18: six stats in a 3×2 grid. #}
+{# DS-18: six stats in a 3×2 grid on a run. DS-27: other sessions show only what they have. #}
 <div class="p-stats">
-  <div data-stat="distance"><span class="p-label">Distance</span><b>{{ '%.2f'|format(dist_value) if dist_value is not none else '—' }}<small>{{ dist_unit }}</small></b></div>
+  {% if is_pace_based or dist_value is not none %}<div data-stat="distance"><span class="p-label">Distance</span><b>{{ '%.2f'|format(dist_value) if dist_value is not none else '—' }}<small>{{ dist_unit }}</small></b></div>{% endif %}
   <div data-stat="time"><span class="p-label">Time</span><b>{{ activity.duration_seconds | format_duration }}</b></div>
-  <div data-stat="pace"><span class="p-label">Pace</span><b>{{ (pace_value | format_pace) or '—' }}<small>/{{ pace_unit }}</small></b></div>
-  <div data-stat="avg-hr"><span class="p-label">Avg HR</span><b>{{ activity.avg_hr | round | int if activity.avg_hr is not none else '—' }}<small>bpm</small></b></div>
-  <div data-stat="max-hr"><span class="p-label">Max HR</span><b>{{ activity.max_hr | round | int if activity.max_hr is not none else '—' }}<small>bpm</small></b></div>
-  <div data-stat="elev"><span class="p-label">Elev gain</span><b>{{ elev_value | round | int if elev_value is not none else '—' }}<small>{{ elev_unit }}</small></b></div>
+  {% if is_pace_based %}<div data-stat="pace"><span class="p-label">Pace</span><b>{{ (pace_value | format_pace) or '—' }}<small>/{{ pace_unit }}</small></b></div>{% endif %}
+  {% if is_pace_based or activity.avg_hr is not none %}<div data-stat="avg-hr"><span class="p-label">Avg HR</span><b>{{ activity.avg_hr | round | int if activity.avg_hr is not none else '—' }}<small>bpm</small></b></div>{% endif %}
+  {% if is_pace_based or activity.max_hr is not none %}<div data-stat="max-hr"><span class="p-label">Max HR</span><b>{{ activity.max_hr | round | int if activity.max_hr is not none else '—' }}<small>bpm</small></b></div>{% endif %}
+  {% if is_pace_based or elev_value is not none %}<div data-stat="elev"><span class="p-label">Elev gain</span><b>{{ elev_value | round | int if elev_value is not none else '—' }}<small>{{ elev_unit }}</small></b></div>{% endif %}
 </div>
 
 {% if is_pace_based %}
@@ -35,6 +35,9 @@
   </div>
   <div class="p-chart" data-series="elev" hidden><canvas id="elevChart"></canvas></div>
 </section>
+{% elif hr_over_time %}
+<h2 class="p-section">Heart rate</h2>
+<section class="p-card"><div class="p-chart"><canvas id="hrChart"></canvas></div></section>
 {% endif %}
 
 {% if hr_note %}<p class="p-muted">{{ hr_note }}</p>{% endif %}
@@ -105,5 +108,8 @@
     });
   });
 </script>
+{% elif hr_over_time %}
+<script src="{{ url_for('static', filename='activity-charts.js') }}"></script>
+<script>initHeartRateChart("{{ url_for('main.activity_stream', activity_id=activity.id) }}");</script>
 {% endif %}
 {% endblock %}

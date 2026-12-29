@@ -1126,7 +1126,8 @@ a.recent-row:hover {
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   margin-bottom: 24px;
   overflow: hidden;
 }
@@ -1242,6 +1243,15 @@ a.recent-row:hover {
 
 .chart-row-body {
   height: 96px;
+}
+
+/* DS-27: the only chart on the page, so it gets more room. */
+.hr-only-card {
+  margin-bottom: 24px;
+}
+
+.hr-only-card .chart-row-body {
+  height: 180px;
 }
 
 .chart-row-empty {
