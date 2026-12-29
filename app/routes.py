@@ -431,9 +431,15 @@ def activity_detail(activity_id):
         else (None, None)
     )
 
+    # DS-27: a gym session has no pace or splits, but its heart rate reads over time.
+    hr_over_time = not is_pace_based and stream is not None and hr_detail and any(
+        v is not None for v in stream.stream_data.get("hr", [])
+    )
+
     newer, older = _activity_neighbours(db, activity)
     return render_template(
         "activity_detail.html",
+        hr_over_time=hr_over_time,
         activity=activity,
         newer=newer,
         older=older,

@@ -105,8 +105,9 @@ body.phone::before { content: ""; position: fixed; top: 0; left: 0; right: 0; he
 
 /* DS-18: a run */
 .p-back { color: var(--accent); font-size: 16px; min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; margin-left: -2px; }
-.p-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
-.p-stats > div { background: var(--surface); padding: 12px; min-width: 0; }
+/* Three to a row; a short last row stretches, so no cell is left blank (DS-27). */
+.p-stats { display: flex; flex-wrap: wrap; gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.p-stats > div { flex: 1 1 calc((100% - 2px) / 3); box-sizing: border-box; background: var(--surface); padding: 12px; min-width: 0; }
 .p-stats b { display: block; font: 500 19px var(--font-mono); margin-top: 4px; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .p-stats b small { font-size: 11px; color: var(--text-muted); margin-left: 2px; font-weight: 400; }
 .p-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--surface-input); border: 1px solid var(--border); border-radius: 10px; padding: 3px; gap: 3px; margin-bottom: 12px; }

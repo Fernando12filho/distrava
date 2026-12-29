@@ -33,31 +33,42 @@
     </div>
   </div>
 
+  {# DS-27: a run keeps all six; other sessions show only what they have. #}
   <div class="summary-strip">
-    <div class="summary-cell">
+    {% if is_pace_based or dist_value is not none %}
+    <div class="summary-cell" data-stat="distance">
       <div class="summary-cell-label">Distance</div>
       <div class="summary-cell-value"><span class="value mono">{{ '%.1f'|format(dist_value) if dist_value is not none else '—' }}</span><span class="unit">{{ dist_unit }}</span></div>
     </div>
-    <div class="summary-cell">
+    {% endif %}
+    <div class="summary-cell" data-stat="time">
       <div class="summary-cell-label">Duration</div>
       <div class="summary-cell-value"><span class="value mono">{{ activity.duration_seconds | format_duration }}</span></div>
     </div>
-    <div class="summary-cell">
+    {% if is_pace_based %}
+    <div class="summary-cell" data-stat="pace">
       <div class="summary-cell-label">Avg pace</div>
       <div class="summary-cell-value"><span class="value mono">{{ (pace_value | format_pace) or '—' }}</span><span class="unit">/{{ pace_unit }}</span></div>
     </div>
-    <div class="summary-cell">
+    {% endif %}
+    {% if is_pace_based or activity.avg_hr is not none %}
+    <div class="summary-cell" data-stat="avg-hr">
       <div class="summary-cell-label">Avg HR</div>
       <div class="summary-cell-value"><span class="value mono">{{ activity.avg_hr | round | int if activity.avg_hr is not none else '—' }}</span><span class="unit">bpm</span></div>
     </div>
-    <div class="summary-cell">
+    {% endif %}
+    {% if is_pace_based or activity.max_hr is not none %}
+    <div class="summary-cell" data-stat="max-hr">
       <div class="summary-cell-label">Max HR</div>
       <div class="summary-cell-value"><span class="value mono">{{ activity.max_hr | round | int if activity.max_hr is not none else '—' }}</span><span class="unit">bpm</span></div>
     </div>
-    <div class="summary-cell">
+    {% endif %}
+    {% if is_pace_based or elev_value is not none %}
+    <div class="summary-cell" data-stat="elev">
       <div class="summary-cell-label">Elev gain</div>
       <div class="summary-cell-value"><span class="value mono">{{ '%+d'|format(elev_value | round | int) if elev_value is not none else '—' }}</span><span class="unit">{{ elev_unit }}</span></div>
     </div>
+    {% endif %}
   </div>
 
   <div class="card effort-card">{{ effort_panel(effort) }}</div>
@@ -88,6 +99,11 @@
       <div class="chart-row-label muted">ELEVATION <span class="unit">{{ elev_unit }}</span></div>
       <div class="chart-row-body"><canvas id="elevChart"></canvas></div>
     </div>
+  </div>
+  {% elif hr_over_time %}
+  <div class="card charts-card hr-only-card">
+    <div class="chart-row-label">HEART RATE <span class="unit">bpm</span></div>
+    <div class="chart-row-body"><canvas id="hrChart"></canvas></div>
   </div>
   {% endif %}
 
@@ -174,5 +190,8 @@
 <script>
   initActivityCharts("{{ url_for('main.activity_stream', activity_id=activity.id) }}", "{{ units }}", {{ hr_zones | tojson }}, {{ 'true' if hr_detail else 'false' }});
 </script>
+{% elif hr_over_time %}
+<script src="{{ url_for('static', filename='activity-charts.js') }}"></script>
+<script>initHeartRateChart("{{ url_for('main.activity_stream', activity_id=activity.id) }}");</script>
 {% endif %}
 {% endblock %}

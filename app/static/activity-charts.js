@@ -154,6 +154,95 @@ function renderRoutePolyline(containerId, lats, lons, times, hrs, zones) {
   el.style.backgroundImage = "none";
 }
 
+// One line chart in the activity-page style. `axis` words the x values: the
+// tick labels and the tooltip's title.
+function _renderLine(id, axis, labels, data, color, fill, showXTicks, yFmt) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  new Chart(el.getContext("2d"), {
+    type: "line",
+    data: {
+      labels,
+      datasets: [
+        {
+          data,
+          borderColor: color,
+          borderWidth: 2,
+          tension: 0.35,
+          spanGaps: true,
+          fill: fill ? { target: "origin" } : false,
+          backgroundColor: fill ? "rgba(60,60,72,0.35)" : "transparent",
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: "#1E1E26",
+          borderColor: "#2C2C36",
+          borderWidth: 1,
+          titleColor: "#5E5E68",
+          bodyColor: color,
+          bodyFont: { family: "'JetBrains Mono'" },
+          titleFont: { family: "'JetBrains Mono'", size: 10 },
+          displayColors: false,
+          padding: 8,
+          callbacks: { title: (items) => axis.title(Number(items[0].label)) },
+        },
+      },
+      elements: { point: { radius: 0 } },
+      scales: {
+        x: {
+          grid: { display: false },
+          border: { color: "#26262E", display: showXTicks },
+          ticks: {
+            display: showXTicks,
+            color: "#5E5E68",
+            font: { family: "'JetBrains Mono'", size: 9 },
+            maxTicksLimit: 8,
+            callback: (v, i) => axis.tick(labels[i], i === labels.length - 1),
+          },
+        },
+        y: {
+          grid: { color: "#17171D" },
+          border: { display: false },
+          ticks: { color: "#5E5E68", font: { family: "'JetBrains Mono'", size: 9 }, maxTicksLimit: 3, callback: yFmt },
+        },
+      },
+    },
+  });
+}
+
+// DS-27: heart rate over the session's minutes, for workouts without a
+// distance to draw it along. Each point averages the readings around it.
+async function initHeartRateChart(streamUrl) {
+  const response = await fetch(streamUrl);
+  const stream = await response.json();
+  const [times, bpms] = _coalesce(stream.time, stream.hr);
+  if (times.length < 2) return;
+
+  const buckets = Math.min(60, times.length);
+  const width = (times[times.length - 1] - times[0]) / buckets;
+  const sums = Array.from({ length: buckets }, () => ({ total: 0, count: 0 }));
+  times.forEach((t, i) => {
+    const bucket = sums[Math.min(buckets - 1, Math.floor((t - times[0]) / width))];
+    bucket.total += bpms[i];
+    bucket.count += 1;
+  });
+
+  const minutes = sums.map((_, i) => Number(((times[0] + (i + 0.5) * width) / 60).toFixed(2)));
+  const series = sums.map((b) => (b.count ? Math.round(b.total / b.count) : null));
+  // Whole minutes would repeat along the axis of a very short session.
+  const isShort = minutes[minutes.length - 1] < 10;
+  const label = (value) => (isShort ? _fmtClock(value) : Math.round(value) + " min");
+  const overTime = { tick: label, title: label };
+  _renderLine("hrChart", overTime, minutes, series, "#C4F82A", false, true, (v) => Math.round(v));
+}
+
 // showHr is false when the workout lacks second-by-second heart rate: the
 // route is then drawn without zone colours rather than from a few samples.
 async function initActivityCharts(streamUrl, units, zones, showHr = true) {
@@ -199,78 +288,12 @@ async function initActivityCharts(streamUrl, units, zones, showHr = true) {
     return isImperial ? v * feetPerMeter : v;
   });
 
-  const baseX = (labels, showTicks) => ({
-    grid: { display: false },
-    border: { color: "#26262E", display: showTicks },
-    ticks: {
-      display: showTicks,
-      color: "#5E5E68",
-      font: { family: "'JetBrains Mono'", size: 9 },
-      maxTicksLimit: 8,
-      callback: (v, i) => labels[i].toFixed(1) + (i === labels.length - 1 ? " " + distUnit : ""),
-    },
-  });
-
-  const common = (bodyColor) => ({
-    responsive: true,
-    maintainAspectRatio: false,
-    interaction: { mode: "index", intersect: false },
-    plugins: {
-      legend: { display: false },
-      tooltip: {
-        backgroundColor: "#1E1E26",
-        borderColor: "#2C2C36",
-        borderWidth: 1,
-        titleColor: "#5E5E68",
-        bodyColor,
-        bodyFont: { family: "'JetBrains Mono'" },
-        titleFont: { family: "'JetBrains Mono'", size: 10 },
-        displayColors: false,
-        padding: 8,
-        callbacks: {
-          title: function (items) {
-            return Number(items[0].label).toFixed(2) + " " + distUnit;
-          },
-        },
-      },
-    },
-    elements: { point: { radius: 0 } },
-  });
-
-  const render = (id, labels, data, color, fill, showXTicks, yFmt) => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    new Chart(el.getContext("2d"), {
-      type: "line",
-      data: {
-        labels,
-        datasets: [
-          {
-            data,
-            borderColor: color,
-            borderWidth: 2,
-            tension: 0.35,
-            spanGaps: true,
-            fill: fill ? { target: "origin" } : false,
-            backgroundColor: fill ? "rgba(60,60,72,0.35)" : "transparent",
-          },
-        ],
-      },
-      options: {
-        ...common(color),
-        scales: {
-          x: baseX(labels, showXTicks),
-          y: {
-            grid: { color: "#17171D" },
-            border: { display: false },
-            ticks: { color: "#5E5E68", font: { family: "'JetBrains Mono'", size: 9 }, maxTicksLimit: 3, callback: yFmt },
-          },
-        },
-      },
-    });
+  const alongDistance = {
+    tick: (value, isLast) => value.toFixed(1) + (isLast ? " " + distUnit : ""),
+    title: (value) => value.toFixed(2) + " " + distUnit,
   };
 
-  render("paceChart", paceLabels, paceSeries, "#C4F82A", false, false, _fmtClock);
-  render("hrChart", bucketDist, hrSeries, "#C4F82A", false, false, (v) => Math.round(v));
-  render("elevChart", bucketDist, elevSeries, "#6C6C78", true, true, (v) => Math.round(v));
+  _renderLine("paceChart", alongDistance, paceLabels, paceSeries, "#C4F82A", false, false, _fmtClock);
+  _renderLine("hrChart", alongDistance, bucketDist, hrSeries, "#C4F82A", false, false, (v) => Math.round(v));
+  _renderLine("elevChart", alongDistance, bucketDist, elevSeries, "#6C6C78", true, true, (v) => Math.round(v));
 }
