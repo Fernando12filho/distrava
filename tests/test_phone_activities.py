@@ -187,3 +187,44 @@ def test_phone_activity_pages_have_at_most_two_decimals(phone, make_activity):
 
     for path in ("/activities", f"/activities/{run.id}"):
         assert not re.search(r"\d\.\d{3,}", phone.get(path).get_data(as_text=True)), path
+
+
+# DS-28 (#81): the route on a run --------------------------------------------------
+
+
+def _with_points(db_session, activity, points):
+    from app.models import ActivityStream
+
+    n = 20
+    lat = [40.0 + i / 1000 if i < points else None for i in range(n)]
+    lon = [-74.0 + (i % 5) / 1000 if i < points else None for i in range(n)]
+    data = {"time": [i * 60 for i in range(n)], "hr": [140] * n, "distance": [i * 200.0 for i in range(n)], "lat": lat, "lon": lon, "elevation": [None] * n}
+    db_session.add(ActivityStream(activity_id=activity.id, stream_data=data))
+    db_session.commit()
+
+
+def test_a_run_with_gps_has_its_route_above_the_charts(phone, make_activity, db_session):
+    run = _run(make_activity, date.today())
+    _with_points(db_session, run, 20)
+
+    html = phone.get(f"/activities/{run.id}").get_data(as_text=True)
+
+    assert html.index('id="route-map"') < html.index("data-chart=")
+    assert "No GPS route recorded" not in html
+
+
+@pytest.mark.parametrize("points", [0, 1])
+def test_a_run_without_gps_says_so_in_one_line(phone, make_activity, db_session, points):
+    run = _run(make_activity, date.today())
+    _with_points(db_session, run, points)
+
+    html = phone.get(f"/activities/{run.id}").get_data(as_text=True)
+
+    assert 'id="route-map"' not in html
+    assert "No GPS route recorded" in html
+
+
+def test_a_lift_says_nothing_about_routes(phone, make_activity):
+    html = phone.get(f"/activities/{_lift(make_activity, date.today()).id}").get_data(as_text=True)
+
+    assert "route" not in re.sub(r"<script.*?</script>", "", html, flags=re.S).lower()

@@ -21,6 +21,13 @@
 </div>
 
 {% if is_pace_based %}
+{# DS-28: the route's shape, coloured by heart rate as on the Mac. No map tiles: nothing is fetched. #}
+{% if has_route %}
+<h2 class="p-section">Route</h2>
+<section class="p-card"><div class="p-route" id="route-map" role="img" aria-label="The route you ran"></div></section>
+{% else %}
+<p class="p-muted">No GPS route recorded</p>
+{% endif %}
 {# DS-18: one chart at a time. All three are drawn; the switch only shows one. #}
 <h2 class="p-section">Charts</h2>
 <section class="p-card">

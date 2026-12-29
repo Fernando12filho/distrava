@@ -346,3 +346,82 @@ def test_a_sync_running_now_is_not_taken_for_an_unfinished_one():
     held[0]()
 
     assert seen["running"] is True and seen["interrupted"] is False
+
+
+# Routes saved after the workout (#81) ------------------------------------------------
+
+AFTER_RUN = datetime(2026, 11, 8, 18, 0, tzinfo=timezone.utc)
+
+
+def _route(source, uuid="uuid-0"):
+    start = source.workouts_since(None)[0][0]["start"]
+    return [(start + n * 60, 40.0 + n / 1000, -74.0, 10.0 + n) for n in range(10)]
+
+
+def test_a_route_saved_after_the_workout_arrives_with_the_next_sync():
+    source = FakeHealthKit([RUN])
+    sync, factory = _sync(source, now=AFTER_RUN)
+    sync.run()
+    before = _rows(factory)[0]
+    assert not any(before["stream"]["lat"])
+
+    source.routes["uuid-0"] = _route(source)
+    result = sync.run()
+
+    after = _rows(factory)[0]
+    assert result == {"added": 0, "skipped": 0}
+    assert [v for v in after["stream"]["lat"] if v is not None] == [p[1] for p in source.routes["uuid-0"]]
+    assert factory().query(Activity).one().elevation_gain_meters == 9.0
+    assert {k: v for k, v in after.items() if k != "stream"} == {k: v for k, v in before.items() if k != "stream"}
+
+
+def test_a_late_route_reads_the_same_as_one_that_was_on_time():
+    late = FakeHealthKit([RUN])
+    sync, factory = _sync(late, now=AFTER_RUN)
+    sync.run()
+    late.routes["uuid-0"] = _route(late)
+    sync.run()
+
+    on_time = FakeHealthKit([RUN])
+    on_time.routes["uuid-0"] = _route(on_time)
+    other, other_factory = _sync(on_time, now=AFTER_RUN)
+    other.run()
+
+    assert _rows(factory) == _rows(other_factory)
+
+
+def test_a_run_that_has_its_route_is_not_asked_about_again():
+    source = FakeHealthKit([RUN])
+    source.routes["uuid-0"] = _route(source)
+    sync, _ = _sync(source, now=AFTER_RUN)
+
+    sync.run()
+    sync.run()
+
+    assert source.routes_asked == []
+
+
+def test_only_recent_runs_rides_and_walks_are_asked_about():
+    # A lift never has a route, and an old run without one was indoors or untracked.
+    old = Workout("Run", datetime(2026, 9, 1, 8, 0), 30.0, km=5.0)
+    source = FakeHealthKit([old, RUN, LIFT])
+    sync, _ = _sync(source, now=datetime(2026, 11, 10, 12, 0, tzinfo=timezone.utc))
+    sync.run()
+    assert source.routes_asked == []
+
+    sync.run()
+
+    assert source.routes_asked == ["uuid-1"]
+
+
+def test_a_route_goes_to_its_own_workout_only():
+    # Same hour, another start: not the workout the app has.
+    source = FakeHealthKit([RUN])
+    sync, factory = _sync(source, now=AFTER_RUN)
+    sync.run()
+    source.workouts = [Workout("Run", datetime(2026, 11, 8, 10, 50), 20.0, km=3.0)]
+    source.routes["uuid-0"] = _route(source)
+
+    sync._late_routes(factory(), newest_id=1)
+
+    assert not any(_rows(factory)[0]["stream"]["lat"])

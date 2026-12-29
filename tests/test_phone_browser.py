@@ -287,3 +287,18 @@ def test_a_failed_sync_now_shows_what_went_wrong_and_copies_it(browser, health_s
     page.wait_for_selector("[data-copy-health-detail]:has-text('Copied')")
     assert "in workout_samples" in page.evaluate("navigator.clipboard.readText()")
     context.close()
+
+
+# DS-28 (#81)
+def test_a_synced_run_draws_its_route(browser, health_server, health):
+    start = health.workouts_since(None)[0][0]["start"]
+    health.routes["uuid-0"] = [(start + n * 60, 40.0 + n / 1000, -74.0 + (n % 5) / 1000, 10.0) for n in range(40)]
+    page = _open(browser, health_server, "/activities")
+    _rows_become(page, 1)
+    page.wait_for_load_state("networkidle")
+
+    page.tap(".p-row")
+
+    page.wait_for_selector("#route-map svg polyline", state="attached", timeout=8000)
+    box = page.locator("#route-map svg").bounding_box()
+    assert box["height"] >= 180 and box["x"] >= 0 and box["x"] + box["width"] <= IPHONE["width"]

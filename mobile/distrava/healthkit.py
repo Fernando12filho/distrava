@@ -51,8 +51,14 @@ class IOSHealthKit:
                 *self._hk.quantity_samples("distance_walking_running", start, end),
                 *self._hk.quantity_samples("distance_cycling", start, end),
             ],
-            "route": self._hk.route(summary["uuid"]),
+            "route": self.workout_route(summary),
         }
+
+    def workouts_between(self, start, end):
+        return self._hk.workouts_between(start, end)
+
+    def workout_route(self, summary):
+        return self._hk.route(summary["uuid"])
 
     def resting_heart_rates(self, days):
         since = datetime.now().timestamp() - days * 86400
@@ -230,6 +236,9 @@ class RubiconHealthKit:
             self.store.executeQuery_(query)
 
         return self._wait(start)
+
+    def workouts_between(self, start, end):
+        return self._samples(self.workout_type, self._between(start, end), self._summary)
 
     def _summary(self, w):
         stats = w.statisticsForType_(self.types["hr"])

@@ -389,8 +389,8 @@
         <span class="mid">M5</span>
         <h2>On your phone</h2>
         <p class="summary">Distrava runs on your iPhone from the same Python code, with phone-made screens. iOS first; Android once iOS works. MVP (2026-12-01): on your phone through TestFlight, your history on it, workouts from Apple Health arriving by themselves, your choice of AI.</p>
-        <div class="progress"><span style="width:33%"></span></div>
-        <span class="count">4 / 12 done</span>
+        <div class="progress"><span style="width:31%"></span></div>
+        <span class="count">4 / 13 done</span>
       </header>
       <ul>
         <li class="item st-done">
@@ -403,9 +403,14 @@
           <span class="feature">Phone layouts, separate from desktop</span>
           <span class="notes">Own templates and CSS for the phone, chosen when the phone app asks; first dashboard, activity, Coach (board as a day list, chat full screen), from a design mock first. 2026-12-01: clickable mockup <code>design_handoff_distrava/DISTRAVA Phone.mockup.html</code>, all 11 proposals approved (DS-14 … DS-24). Built so far: the phone shell (bottom tabs, large titles, no native title bar), Today, More, Activities (chips, rows by week, older workouts loading as you scroll — 2026-12-03, #60) and a run (stats grid, one chart at a time, zones bar, splits, best efforts, effort); and Coach (Week / Chat switch, days as a list, a bottom sheet per session with status, move, easy/hard, exercises, effort and set logging, week check and hard sets in one line, full-screen chat with streaming, the Coach tab pulsing on every page while the coach works). Screens without a phone design (Import, Records, Settings) open inside the shell. Not on the phone yet: the run&#x27;s route map; set logging works but has no phone design · #47</span>
         </li>
+        <li class="item st-in_progress">
+          <span class="chip st-in_progress">In progress</span>
+          <span class="feature">A run on the phone shows its route; late routes are picked up</span>
+          <span class="notes">2026-12-28 (DS-28): the Mac&#x27;s drawing, above the charts; a run without GPS says so. Each sync looks again for the route of runs, rides and walks from the last 7 days that have none, since the watch can save it after the workout. Next: seen on your iPhone · #81</span>
+        </li>
         <li class="item st-todo">
           <span class="chip st-todo">Not started</span>
-          <span class="feature">Phone designs for Import, Records, Settings, set logging and the route map</span>
+          <span class="feature">Phone designs for Import, Records, Settings, set logging</span>
           <span class="notes">They open inside the phone app but have no phone design yet · #74</span>
         </li>
         <li class="item st-done">
@@ -475,6 +480,7 @@
         <tr><td><span class="chip st-next">Next</span></td><td>Try the coach once with your key (Coach page → &quot;Ask your coach…&quot;, e.g. &quot;move Thursday&#x27;s run to Saturday&quot;); each request is one Opus call, recorded in Settings with its cost</td><td class="muted">you</td></tr>
         <tr><td><span class="chip st-next">Next</span></td><td>Run the topic H follow-up prompt (end of <code>research/PROMPT.md</code>), save it as <code>research/training-rules-H.md</code></td><td class="muted">you</td></tr>
         <tr><td><span class="chip st-next">Next</span></td><td>Try Apple Health on your iPhone: after the next TestFlight build, Today → Connect Apple Health → Turn On All → Allow; your workouts since your last export should appear. Tell me what&#x27;s missing or doubled</td><td class="muted">you</td></tr>
+        <tr><td><span class="chip st-next">Next</span></td><td>Release <code>dev</code> to your iPhone, then check: a run shows its route, a gym session its heart rate chart, and a new run gets its route after a sync</td><td class="muted">you</td></tr>
         <tr><td><span class="chip st-done">Done</span></td><td>Board access for the GitHub token (<code>project</code> scope)</td><td class="muted">you — done 2026-12-27</td></tr>
         <tr><td><span class="chip st-done">Done</span></td><td>Review the phone mockup (open <code>design_handoff_distrava/DISTRAVA Phone.mockup.html</code>): approve, change or drop P1–P11</td><td class="muted">you — all approved 2026-12-01</td></tr>
         <tr><td><span class="chip st-todo">Not started</span></td><td>Android, when we get there: accept Google&#x27;s Android SDK licence (Briefcase asks on <code>briefcase create android</code>)</td><td class="muted">you</td></tr>
