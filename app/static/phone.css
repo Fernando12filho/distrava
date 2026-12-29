@@ -91,6 +91,7 @@ body.phone::before { content: ""; position: fixed; top: 0; left: 0; right: 0; he
 .p-cal span.future { background: transparent; border: 1px dashed var(--border-strong-2); }
 .p-cal span.today { outline: 2px solid var(--accent); outline-offset: 1px; }
 .p-chart { position: relative; height: 150px; }
+.p-route { height: 220px; }
 
 .p-empty { padding-top: 40px; }
 .p-empty-title { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }

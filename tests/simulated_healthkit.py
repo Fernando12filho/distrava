@@ -30,6 +30,9 @@ class FakeHealthKit:
         self.crash_samples_for = set()
         self.crash_with = None
         self.limits_asked = []
+        # GPS points by workout: Apple Health can save them after the workout itself.
+        self.routes = {}
+        self.routes_asked = []
 
     # Authorization -------------------------------------------------------
     def needs_authorization(self):
@@ -70,7 +73,7 @@ class FakeHealthKit:
         if summary["uuid"] in self.fail_samples_for:
             raise RuntimeError("HealthKit query failed")
         w = self.workouts[int(summary["uuid"].split("-")[1])]
-        samples = {"hr": [], "distance": [], "route": []}
+        samples = {"hr": [], "distance": [], "route": self.routes.get(summary["uuid"], [])}
         if not w.samples:
             return samples
         start = summary["start"]
@@ -87,6 +90,14 @@ class FakeHealthKit:
             for n in range(3):
                 samples["distance"].append((start + chunk * n + 7, round(w.phone_km / 3, 5) * 1000, PHONE))
         return samples
+
+    def workouts_between(self, start, end):
+        summaries = [self._summary(i, w) for i, w in enumerate(self.workouts)]
+        return [s for s in summaries if s["start"] < end and s["end"] > start]
+
+    def workout_route(self, summary):
+        self.routes_asked.append(summary["uuid"])
+        return self.routes.get(summary["uuid"], [])
 
     # Resting heart rate ------------------------------------------------------
     def resting_heart_rates(self, days):

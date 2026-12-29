@@ -11,6 +11,8 @@ The bridge's side of the contract:
   workouts_since(anchor) -> (summaries, next anchor)
   workout_samples(summary) -> {"hr": [(t, bpm)], "distance": [(t, m, device)],
                                "route": [(t, lat, lon, elevation | None)]}
+  workouts_between(start, end) -> summaries
+  workout_route(summary) -> [(t, lat, lon, elevation | None)]
   resting_heart_rates(days) -> [(date, bpm)]
 """
 
@@ -20,8 +22,10 @@ import threading
 import traceback
 from datetime import datetime, timedelta, timezone
 
-from app import parser, training_rules
-from app.models import Activity, HealthSyncState
+from sqlalchemy import func
+
+from app import analytics, parser, training_rules
+from app.models import Activity, ActivityStream, HealthSyncState
 
 # Opening the app twice in a row reads Apple Health once; a pull-to-refresh or
 # Apple Health waking the app always reads.
@@ -31,6 +35,11 @@ AUTO_SYNC_SPACING = timedelta(minutes=5)
 # closed the app on the phone; a batch at a time keeps memory small, and each
 # finished batch is kept even if the app is closed partway.
 BATCH = 25
+
+# The watch can save a route after the workout itself (#81), so each sync looks
+# again at recent workouts without one. Past a week it was indoors or untracked.
+LATE_ROUTE_WINDOW = timedelta(days=7)
+ROUTE_TYPES = ("Run", "Cycle", "Walk")
 
 # HKWorkoutActivityType raw values, named as an export names them
 # ("HKWorkoutActivityTypeRunning" → "Running" → "Run").
@@ -105,6 +114,10 @@ def _stream(summary, samples):
         if (e := elapsed(t)) is not None
     ]
     return parser.build_stream(hr, distance_by_source, route)
+
+
+def _has_route(stream_data):
+    return any(v is not None for v in stream_data.get("lat") or [])
 
 
 def _already_there(db, w):
@@ -209,6 +222,7 @@ class HealthSync:
                 db.add(state)
             state.sync_started_at = self._utc_now()
             db.commit()
+            newest_id = db.query(func.max(Activity.id)).scalar() or 0
             result = {"added": 0, "skipped": 0}
             try:
                 while True:
@@ -228,6 +242,7 @@ class HealthSync:
                     db.commit()
                     if len(summaries) < BATCH:
                         break
+                self._late_routes(db, newest_id)
                 parser.record_resting_hr(
                     db, self.source.resting_heart_rates(training_rules.RESTING_HR_WINDOW_DAYS)
                 )
@@ -251,6 +266,39 @@ class HealthSync:
             return result
         finally:
             db.close()
+
+    def _late_routes(self, db, newest_id):
+        """Fills in routes Apple Health saved after the workout was synced.
+
+        `newest_id` leaves out what this sync just added: it was asked a moment ago.
+        """
+        recent = (
+            db.query(Activity, ActivityStream)
+            .join(ActivityStream, ActivityStream.activity_id == Activity.id)
+            .filter(
+                Activity.id <= newest_id,
+                Activity.source == "apple_health",
+                Activity.activity_type.in_(ROUTE_TYPES),
+                Activity.start_time >= self._utc_now() - LATE_ROUTE_WINDOW,
+            )
+        )
+        for activity, stream in recent:
+            if _has_route(stream.stream_data):
+                continue
+            start, end = (t.replace(tzinfo=timezone.utc).timestamp() for t in (activity.start_time, activity.end_time))
+            for summary in self.source.workouts_between(start, end):
+                w = _workout(summary)
+                if (w["activity_type"], w["start_time"]) != (activity.activity_type, activity.start_time):
+                    continue
+                if not self.source.workout_route(summary):
+                    continue
+                # Read whole, so it equals a workout whose route was there from the start.
+                data = _stream(summary, self.source.workout_samples(summary))
+                stream.stream_data = data
+                if any(v is not None for v in data["elevation"]):
+                    activity.elevation_gain_meters = analytics.elevation_gain_from_stream(data["time"], data["elevation"])
+                db.commit()
+                break
 
     def _utc_now(self):
         return self.now().astimezone(timezone.utc).replace(tzinfo=None)

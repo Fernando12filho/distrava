@@ -56,6 +56,9 @@ class FakeAdapter:
     def route(self, uuid):
         return [(START + 1, 40.1, -74.2, 12.0), (START + 2, 40.1001, -74.2001, None)]
 
+    def workouts_between(self, start, end):
+        return [w for w in self.workouts if w["start"] < end and w["end"] > start]
+
     def resting_samples(self, since):
         return [(datetime(2026, 12, 1, 7, 0).timestamp(), 54.0)]
 
@@ -114,6 +117,14 @@ def test_without_health_data_on_the_device_there_is_nothing_to_connect():
 
     assert adapter.asked == 0
     assert kit.needs_authorization() is True
+
+
+def test_a_workouts_route_can_be_asked_for_on_its_own():
+    kit = healthkit.IOSHealthKit(FakeAdapter())
+
+    [summary] = kit.workouts_between(START, START + 2910)
+
+    assert kit.workout_route(summary) == [(START + 1, 40.1, -74.2, 12.0), (START + 2, 40.1001, -74.2001, None)]
 
 
 def test_workouts_come_with_the_next_anchor():

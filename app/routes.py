@@ -440,6 +440,8 @@ def activity_detail(activity_id):
     return render_template(
         "activity_detail.html",
         hr_over_time=hr_over_time,
+        # Two points make a line; the map is drawn from the stream by the page.
+        has_route=stream is not None and sum(v is not None for v in stream.stream_data.get("lat") or []) >= 2,
         activity=activity,
         newer=newer,
         older=older,
