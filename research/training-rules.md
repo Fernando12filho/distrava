@@ -1,6 +1,6 @@
 # Distrava — Evidence-Based Training Rules
 
-Version 1 · researched October 2026 · for a recreational adult who runs and lifts (Apple Watch HR + GPS).
+Version 1 · researched October 2026, recovery rules (REC-01, 02, 04, 05 and CHECK-03) updated December 2026 · for a recreational adult who runs and lifts (Apple Watch HR + GPS).
 
 **How to read this file**
 
@@ -20,10 +20,11 @@ Version 1 · researched October 2026 · for a recreational adult who runs and li
 | RULE-LOAD-02 | A run is "hard" if enough time is spent above the upper HR threshold, or sRPE ≥ 5 | weak | matcher, rebalancer |
 | RULE-LOAD-03 | A lifting set is "hard" if it ends ≤ 3 reps in reserve | moderate | matcher, planner |
 | RULE-LOAD-04 | Classify hardness from what was actually done, not from the plan or exercise type | moderate | matcher, rebalancer |
-| RULE-REC-01 | Leave ~48 h before training the same muscle group hard again | expert opinion | planner, rebalancer |
+| RULE-REC-01 | Leave ~48 h before training the same muscle group hard again | weak–moderate | planner, rebalancer |
 | RULE-REC-02 | At most 2 hard runs per week, never on consecutive days | weak | planner, rebalancer |
 | RULE-REC-03 | Same-day run + lift: lift first if lower-body strength is the priority; separate by ≥ 3 h when possible | moderate | planner |
-| RULE-REC-04 | Don't place a hard leg session within 24 h before a hard run | expert opinion | planner, rebalancer |
+| RULE-REC-04 | Don't place a hard leg session within 24 h before a hard run | weak | planner, rebalancer |
+| RULE-REC-05 | Recovery alert: 24 h after sets with reps to spare, 48 h close to failure, 72 h to failure or for a new lifter | weak–moderate | check-in, planner, dashboard |
 | RULE-WEEK-01 | Most running is easy: ~75–80 % of runs/time easy, 1 (max 2) hard runs a week | moderate (athletes) / weak (recreational) | planner, dashboard |
 | RULE-WEEK-02 | ≥ 10 hard sets per muscle per week to improve size; much less maintains | moderate | planner, dashboard |
 | RULE-WEEK-03 | Per-muscle frequency is a free choice when weekly volume is equal | strong | planner, rebalancer |
@@ -44,6 +45,7 @@ Version 1 · researched October 2026 · for a recreational adult who runs and li
 | RULE-MOB-02 | Foam rolling: optional warm-up tool, tiny recovery effect | moderate (small effect) | planner |
 | RULE-MOB-03 | Meditation/breathing: no claim for physical recovery or running performance | weak / none | planner |
 | RULE-CHECK-01 | Short subjective check-ins are valid inputs and may override device data | moderate | check-in, rebalancer |
+| RULE-CHECK-03 | How recovered you feel (0–10) counts for more than the timer; soreness alone doesn't | weak–moderate | check-in, dashboard |
 | RULE-CHECK-02 | Pain ≥ 5/10, worsening pain, or red-flag answers → stop advice and refer | weak / expert opinion | check-in |
 
 ---
@@ -105,12 +107,14 @@ Version 1 · researched October 2026 · for a recreational adult who runs and li
 - Rule: Don't schedule a hard session (RULE-LOAD-03) for a muscle group within 48 h of the previous hard session for that group. Allow sooner if the earlier session was not hard or the check-in reports low soreness.
 - Parameters: `min_hours_same_muscle_hard: 48` (range 48–72) · `soreness_block_threshold: 6/10` (range 5–7, expert opinion)
 - Applies to: planner, rebalancer
-- Evidence strength: expert opinion
-- Population studied: ACSM guidance for healthy adults; frequency meta-analysis covered untrained and trained adults, upper and lower body.
+- Evidence strength: weak–moderate (small studies that measured recovery; the exact cut-off is a judgement)
+- Population studied: ACSM guidance for healthy adults; frequency meta-analysis covered untrained and trained adults, upper and lower body. Measured recovery: 10 and 14 resistance-trained men.
 - Sources:
   - American College of Sports Medicine (Ratamess NA et al.), 2009. Progression models in resistance training for healthy adults. Medicine & Science in Sports & Exercise 41(3):687–708. https://doi.org/10.1249/MSS.0b013e3181915670
   - Schoenfeld BJ, Grgic J, Krieger J, 2019. How many times per week should a muscle be trained to maximize muscle hypertrophy? A systematic review and meta-analysis of studies examining the effects of resistance training frequency. Journal of Sports Sciences 37(11):1286–1295. https://doi.org/10.1080/02640414.2018.1555906
-- Caveats: The 48 h figure is widely attributed to ACSM guidance, but it is a practical recommendation, not a measured recovery time. Schoenfeld 2019 found frequency doesn't change hypertrophy when volume is equal, so spacing is about fatigue and session quality, not about growth. ACSM 2009's recommended frequencies are 2–3 d/wk (novice), 3–4 (intermediate), 4–5 (advanced) — full-body vs split changes how this maps to muscles. ACSM published an updated umbrella review (2026, DOI 10.1249/MSS.0000000000003897) replacing the 2009 stand; check it before shipping. No good evidence that the rest interval differs by muscle group.
+  - Morán-Navarro R, Pérez CE, Mora-Rodríguez R, de la Cruz-Sánchez E, González-Badillo JJ, Sánchez-Medina L, Pallarés JG, 2017. Time course of recovery following resistance training leading or not to failure. European Journal of Applied Physiology 117(12):2387–2399. https://doi.org/10.1007/s00421-017-3725-7
+  - Goulart KNO, Resende NM, Drummond MDM, Oliveira LM, Lima FV, Szmuchrowski LA, Fujiwara RT, Couto BP, 2021. Time-course of changes in performance, biomechanical, physiological and perceptual responses following resistance training sessions. European Journal of Sport Science 21(7):935–943. https://doi.org/10.1080/17461391.2020.1789227
+- Caveats: Measured directly, three sets to failure still slowed the bar at 24 h in bench press and squat and at 48 h in the bench press (Morán-Navarro 2017), and legs trained to failure needed at least 48 h to repeat the session (Goulart 2021). RULE-REC-05 gives the hours by effort. The 48 h figure is widely attributed to ACSM guidance, but it is a practical recommendation, not a measured recovery time. Schoenfeld 2019 found frequency doesn't change hypertrophy when volume is equal, so spacing is about fatigue and session quality, not about growth. ACSM 2009's recommended frequencies are 2–3 d/wk (novice), 3–4 (intermediate), 4–5 (advanced) — full-body vs split changes how this maps to muscles. ACSM published an updated umbrella review (2026, DOI 10.1249/MSS.0000000000003897) replacing the 2009 stand; check it before shipping. No good evidence that the rest interval differs by muscle group.
 - Confidence for a recreational adult: medium — depends_on: split (a body-part split already gives ~7 days per muscle).
 
 ### RULE-REC-02: Spacing hard runs (hard/easy)
@@ -122,7 +126,9 @@ Version 1 · researched October 2026 · for a recreational adult who runs and li
 - Sources:
   - Seiler S, 2010. What is best practice for training intensity and duration distribution in endurance athletes? International Journal of Sports Physiology and Performance 5(3):276–291. https://doi.org/10.1123/ijspp.5.3.276
   - Stöggl TL, Sperlich B, 2015. The training intensity distribution among well-trained and elite endurance athletes. Frontiers in Physiology 6:295. https://doi.org/10.3389/fphys.2015.00295
-- Caveats: Stöggl & Sperlich summarise the elite literature as: about 80 % low intensity, and two high-intensity sessions per week suffice to drive adaptation. The "not back-to-back" part is tradition; I found no RCT testing it in recreational runners.
+  - Yang K, Xia Y, Filipa AS, 2026. Repeated sprint training induces prolonged residual fatigue compared to other high-intensity interval training modalities in middle-distance runners. Biology of Sport 43:631–645. https://doi.org/10.5114/biolsport.2026.156227
+  - Thomas K, Brownstein CG, Dent J, Parker P, Goodall S, Howatson G, 2018. Neuromuscular fatigue and recovery after heavy resistance, jump, and sprint training. Medicine & Science in Sports & Exercise 50(12):2526–2535. https://doi.org/10.1249/MSS.0000000000001733
+- Caveats: After all-out sprints, strength and jump were down at 24 h and largely back at 48 h in 33 trained young male runners (Yang K 2026); in 10 male athletes, reported fatigue took up to 72 h to clear (Thomas 2018). Stöggl & Sperlich summarise the elite literature as: about 80 % low intensity, and two high-intensity sessions per week suffice to drive adaptation. The "not back-to-back" part is tradition; I found no RCT testing it in recreational runners.
 - Confidence for a recreational adult: medium — the cap is sensible and low-risk; the spacing is convention.
 
 ### RULE-REC-03: Order and gap for running + lifting on the same day
@@ -142,11 +148,31 @@ Version 1 · researched October 2026 · for a recreational adult who runs and li
 - Rule: Don't place a hard leg session (squat/deadlift/lunge sets at ≤ 3 RIR) in the 24 h before a hard run. A hard run before a leg day is acceptable. Easy runs may follow leg day.
 - Parameters: `min_hours_hard_legs_before_hard_run: 24` (range 24–48)
 - Applies to: planner, rebalancer
-- Evidence strength: expert opinion
-- Population studied: none directly; inferred from concurrent-training reviews above.
-- Sources: none directly testing this; context from Schumann 2022 and Wilson 2012 (RULE-REC-03).
-- Caveats: I found no trial comparing "hard legs → hard run next day" with other orders in recreational runners. The rule protects run quality; it is not an injury rule.
+- Evidence strength: weak (fatigue after leg training is measured; the gap itself is not tested)
+- Population studied: male runners, recreational and trained (review of 19 studies); 10 male athletes; 10 resistance-trained men.
+- Sources:
+  - de Carvalho e Silva GI, Brandão LHA, dos Santos Silva D, et al., 2022. Acute neuromuscular, physiological and performance responses after strength training in runners: a systematic review and meta-analysis. Sports Medicine – Open 8:105. https://doi.org/10.1186/s40798-022-00497-w
+  - Thomas K, Brownstein CG, Dent J, Parker P, Goodall S, Howatson G, 2018. Neuromuscular fatigue and recovery after heavy resistance, jump, and sprint training. Medicine & Science in Sports & Exercise 50(12):2526–2535. https://doi.org/10.1249/MSS.0000000000001733
+  - Morán-Navarro R, Pérez CE, Mora-Rodríguez R, de la Cruz-Sánchez E, González-Badillo JJ, Sánchez-Medina L, Pallarés JG, 2017. Time course of recovery following resistance training leading or not to failure. European Journal of Applied Physiology 117(12):2387–2399. https://doi.org/10.1007/s00421-017-3725-7
+- Caveats: In runners, a strength session lowered leg strength and raised soreness and perceived effort, with little effect on easy running (de Carvalho e Silva 2022). Heavy squats left leg muscle function down for 48 h (Thomas 2018), and sets to failure lowered jump height through 48 h (Morán-Navarro 2017), which favours the 48 h end of the range when legs were trained close to failure. I found no trial comparing "hard legs → hard run next day" with other orders in recreational runners. The rule protects run quality; it is not an injury rule.
 - Confidence for a recreational adult: low — reasonable default, user-overridable.
+
+### RULE-REC-05: Recovery alert by effort
+- Rule: Show a quiet note when a muscle group is about to be trained hard again sooner than its last session's effort suggests: reps to spare, 24 h; close to failure, 48 h; most sets to failure, 72 h; any hard session for a new lifter, 72 h; all-out sprints or a run of about a half marathon or longer (legs), 48 h. Say the session may feel heavy. Never say progress is lost, never block it, and stay quiet when the effort isn't known.
+- Parameters: `alert_hours_reps_to_spare: 24` (range 24–48) · `alert_hours_close_to_failure: 48` (range 24–72) · `alert_hours_to_failure: 72` (range 48–96) · `alert_hours_new_lifter: 72` (range 48–96) · `alert_hours_sprints_or_very_long_run: 48` (range 48–72) · `close_to_failure_reps_in_reserve: 1–3`
+- Applies to: check-in, planner, dashboard
+- Evidence strength: weak–moderate (consistent direction in small studies; the cut-offs are a judgement)
+- Population studied: mostly resistance-trained young men (10, 14 and 26 per study); 12 men and 12 women in one bench-press study; 9 untrained middle-aged men; 36 recreational runners of both sexes.
+- Sources:
+  - Morán-Navarro R, Pérez CE, Mora-Rodríguez R, de la Cruz-Sánchez E, González-Badillo JJ, Sánchez-Medina L, Pallarés JG, 2017. Time course of recovery following resistance training leading or not to failure. European Journal of Applied Physiology 117(12):2387–2399. https://doi.org/10.1007/s00421-017-3725-7
+  - Refalo MC, Helms ER, Hamilton DL, Fyfe JJ, 2023. Influence of resistance training proximity-to-failure, determined by repetitions-in-reserve, on neuromuscular fatigue in resistance-trained males and females. Sports Medicine – Open 9:10. https://doi.org/10.1186/s40798-023-00554-y
+  - Goulart KNO, Resende NM, Drummond MDM, Oliveira LM, Lima FV, Szmuchrowski LA, Fujiwara RT, Couto BP, 2021. Time-course of changes in performance, biomechanical, physiological and perceptual responses following resistance training sessions. European Journal of Sport Science 21(7):935–943. https://doi.org/10.1080/17461391.2020.1789227
+  - Ferreira DV, Gentil P, Ferreira-Junior JB, Soares SRS, Brown LE, Bottaro M, 2017. Dissociated time course between peak torque and total work recovery following bench press training in resistance trained men. Physiology & Behavior 179:143–147. https://doi.org/10.1016/j.physbeh.2017.06.001
+  - Fernandes JFT, Lamb KL, Twist C, 2019. Exercise-induced muscle damage and recovery in young and middle-aged males with different resistance training experience. Sports 7(6):132. https://doi.org/10.3390/sports7060132
+  - Yang Y, Bay PB, Wang YR, Huang J, Teo HWJ, Goh J, 2018. Effects of consecutive versus non-consecutive days of resistance training on strength, body composition, and red blood cells. Frontiers in Physiology 9:725. https://doi.org/10.3389/fphys.2018.00725
+  - Wang W, Xu S, Komnik I, Viellehner J, Zedler M, Potthast W, 2025. Biomechanical changes and the time course of recovery in lower extremities of recreational runners following a simulated treadmill half-marathon. Sports Medicine – Open 11:22. https://doi.org/10.1186/s40798-025-00824-x
+- Caveats: Stopping at half the possible reps left no measurable loss at 24 h; three sets to failure took 48–72 h (Morán-Navarro 2017). Six bench-press sets ending 0–1 reps short were 3 % slower at 24 h, with differences between efforts gone at 48 h; with 3 reps left there was no loss at 24 h (Refalo 2023). Many sets to failure can take longer: after eight bench-press sets, strength needed 96 h and total work wasn't back by then (Ferreira 2017). The new-lifter figure comes from untrained middle-aged men after 100 squats, so age and a very high volume are mixed in (Fernandes 2019). Three consecutive days a week gave gains similar to spaced days over 12 weeks (Yang 2018), so the note is about how the session will feel. No good evidence that hours differ by muscle group. Goulart 2021, Ferreira 2017 and Thomas 2018 were read as abstracts, not full papers.
+- Confidence for a recreational adult: medium for the order (more effort, more hours); low for the exact hours.
 
 ### C. A sensible week (targets)
 
@@ -402,6 +428,18 @@ Version 1 · researched October 2026 · for a recreational adult who runs and li
 - Caveats: In Silbernagel's trial, continuing running/jumping while keeping pain below 5/10 gave no worse outcome than rest. That supports the 5/10 line for tendon-type pain only; it is not a diagnostic tool, and the app must not name conditions. The red-flag list is standard clinical caution, not from a cited trial.
 - Confidence for a recreational adult: medium — safe-side defaults.
 
+### RULE-CHECK-03: How recovered you feel
+- Rule: Before a hard session, an optional 0–10 "how recovered do you feel?" may cancel or bring forward the recovery alert (RULE-REC-05). Compare the answer only with the same person's earlier answers. Don't judge recovery from soreness alone.
+- Parameters: `recovery_scale: 0_10` · `compare_with: own_history`
+- Applies to: check-in, dashboard
+- Evidence strength: weak–moderate
+- Population studied: 11 resistance-trained men (recovery rating); 110 male students (soreness).
+- Sources:
+  - Tolusso DV, Dobbs WC, MacDonald HV, Winchester LJ, Laurent CM, Fedewa MV, Esco MR, 2022. The validity of perceived recovery status as a marker of daily recovery following a high-volume back-squat protocol. International Journal of Sports Physiology and Performance 17(6):886–892. https://doi.org/10.1123/ijspp.2021-0360
+  - Nosaka K, Newton M, Sacco P, 2002. Delayed-onset muscle soreness does not reflect the magnitude of eccentric exercise-induced muscle damage. Scandinavian Journal of Medicine & Science in Sports 12(6):337–346. https://doi.org/10.1034/j.1600-0838.2002.10178.x
+- Caveats: The rating followed jump height (r = 0.84) and bar speed (r = 0.80) over 72 h, but the authors warn that the same score means different things for different people. Soreness correlated weakly at best with other signs of damage (r < 0.32). Both read as abstracts, not full papers.
+- Confidence for a recreational adult: medium.
+
 ---
 
 ## 3. Not supported (avoid these rules)
@@ -428,7 +466,7 @@ Version 1 · researched October 2026 · for a recreational adult who runs and li
 1. **Hard-run definition when no threshold test exists.** Choose between sRPE-only, HR-zone-only, or "either" (this file uses *either*). The minutes-above-threshold cut-off (default 10) is unvalidated.
 2. **Session-count vs time-share for 80/20.** At 3 runs/week, session counts can't express 80/20; this file uses time-share. Decide which the dashboard shows.
 3. **Spacing for split routines.** With a once-per-week body-part split, RULE-REC-01 rarely triggers. Decide whether the planner should nudge toward ≥ 2 leg exposures/week for running benefit (RULE-WEEK-04) at the cost of the user's preferred split.
-4. **Hard legs → hard run gap.** 24 h is a default with no direct evidence; you might prefer 48 h if run quality is the main goal.
+4. **Hard legs → hard run gap.** 24 h is the default; no trial tests the gap, but measured leg fatigue after hard squats lasts about 48 h (RULE-REC-04), so 48 h fits better when legs are trained close to failure.
 5. **TRIMP sex constants and CTL/ATL time constants.** Keep the conventional 1.92/1.67 and 42/7 days, or fit personal constants once enough data exist (Morton 1990 fitted them individually)?
 6. **Grade-adjusted pace model.** Minetti's polynomial is from 10 treadmill runners; Strava-style empirical models from large GPS datasets exist but I didn't find peer-reviewed versions. Pick one and label it.
 7. **Return after a break.** The 14-day "no message" and 0.8 first-week factor are judgement calls.
