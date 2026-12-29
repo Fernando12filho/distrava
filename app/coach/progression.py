@@ -12,6 +12,7 @@ from app.training_rules import (
     DISTANCE_INCREASE_NOTE_PCT,
     EASY_SHARE_TARGET,
     HARD_RUNS_PER_WEEK,
+    LONG_RUN_JUMP_PCT,
     RETURN_BREAK_MIN_DAYS,
     RETURN_WEEK_FACTORS,
 )
@@ -32,6 +33,15 @@ def distance_change(this_week_meters, previous_weeks_meters):
     else:
         level = None
     return {"this_week_meters": this_week_meters, "baseline_meters": round(baseline, 2), "pct": pct, "level": level}
+
+
+# RULE-PROG-02
+def long_run_jump(run_meters, longest_recent_meters):
+    """How many percent longer a run is than the longest recent one, or None when that's no news."""
+    if not longest_recent_meters:
+        return None
+    pct = round((run_meters - longest_recent_meters) / longest_recent_meters * 100, 2)
+    return pct if pct > LONG_RUN_JUMP_PCT else None
 
 
 def break_days(last_workout_date, today):

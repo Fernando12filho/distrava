@@ -1,6 +1,6 @@
 # Distrava — Evidence-Based Training Rules
 
-Version 1 · researched October 2026, recovery rules (REC-01, 02, 04, 05 and CHECK-03) updated December 2026 · for a recreational adult who runs and lifts (Apple Watch HR + GPS).
+Version 1 · researched October 2026, recovery, running-with-lifting and mobility rules (REC-01, 02, 04–07, WEEK-06, PROG-01, PROG-02, MOB-01, MOB-04–06 and CHECK-03) updated December 2026 · for a recreational adult who runs and lifts (Apple Watch HR + GPS).
 
 **How to read this file**
 
@@ -25,11 +25,14 @@ Version 1 · researched October 2026, recovery rules (REC-01, 02, 04, 05 and CHE
 | RULE-REC-03 | Same-day run + lift: lift first if lower-body strength is the priority; separate by ≥ 3 h when possible | moderate | planner |
 | RULE-REC-04 | Don't place a hard leg session within 24 h before a hard run | weak | planner, rebalancer |
 | RULE-REC-05 | Recovery alert: 24 h after sets with reps to spare, 48 h close to failure, 72 h to failure or for a new lifter | weak–moderate | check-in, planner, dashboard |
+| RULE-REC-06 | Same day: upper body with an easy run, not hard legs with sprints | weak | planner, rebalancer |
+| RULE-REC-07 | Suggest one day a week without hard training | none (design choice) | planner |
 | RULE-WEEK-01 | Most running is easy: ~75–80 % of runs/time easy, 1 (max 2) hard runs a week | moderate (athletes) / weak (recreational) | planner, dashboard |
 | RULE-WEEK-02 | ≥ 10 hard sets per muscle per week to improve size; much less maintains | moderate | planner, dashboard |
 | RULE-WEEK-03 | Per-muscle frequency is a free choice when weekly volume is equal | strong | planner, rebalancer |
 | RULE-WEEK-04 | Runners should keep 2 strength sessions per week (heavy + plyometric) | moderate | planner |
 | RULE-WEEK-05 | Present strength training as the best-supported injury-reduction tool | moderate | dashboard |
+| RULE-WEEK-06 | Lifting helps running economy; running costs little or no muscle | moderate | dashboard, planner |
 | RULE-PROG-01 | A skipped session is dropped or moved, never stacked on top of another | none | rebalancer |
 | RULE-PROG-02 | Warn when weekly running distance rises > 20–30 % vs the recent baseline | weak–moderate | rebalancer, dashboard |
 | RULE-PROG-03 | Do not use the acute:chronic workload ratio (ACWR) to predict injury | moderate | dashboard |
@@ -44,6 +47,9 @@ Version 1 · researched October 2026, recovery rules (REC-01, 02, 04, 05 and CHE
 | RULE-MOB-01 | Stretching: no injury-prevention claim; keep pre-run static holds < 60 s and follow with dynamic work | moderate | planner, check-in |
 | RULE-MOB-02 | Foam rolling: optional warm-up tool, tiny recovery effect | moderate (small effect) | planner |
 | RULE-MOB-03 | Meditation/breathing: no claim for physical recovery or running performance | weak / none | planner |
+| RULE-MOB-04 | About 5 minutes on one or two areas is enough | moderate | planner, dashboard |
+| RULE-MOB-05 | Moving stretches before training, still holds at other times | weak–moderate | planner, check-in |
+| RULE-MOB-06 | Mobility is optional: a library, never planned unless asked | none (preference) | planner, dashboard |
 | RULE-CHECK-01 | Short subjective check-ins are valid inputs and may override device data | moderate | check-in, rebalancer |
 | RULE-CHECK-03 | How recovered you feel (0–10) counts for more than the timer; soreness alone doesn't | weak–moderate | check-in, dashboard |
 | RULE-CHECK-02 | Pain ≥ 5/10, worsening pain, or red-flag answers → stop advice and refer | weak / expert opinion | check-in |
@@ -174,6 +180,27 @@ Version 1 · researched October 2026, recovery rules (REC-01, 02, 04, 05 and CHE
 - Caveats: Stopping at half the possible reps left no measurable loss at 24 h; three sets to failure took 48–72 h (Morán-Navarro 2017). Six bench-press sets ending 0–1 reps short were 3 % slower at 24 h, with differences between efforts gone at 48 h; with 3 reps left there was no loss at 24 h (Refalo 2023). Many sets to failure can take longer: after eight bench-press sets, strength needed 96 h and total work wasn't back by then (Ferreira 2017). The new-lifter figure comes from untrained middle-aged men after 100 squats, so age and a very high volume are mixed in (Fernandes 2019). Three consecutive days a week gave gains similar to spaced days over 12 weeks (Yang 2018), so the note is about how the session will feel. No good evidence that hours differ by muscle group. Goulart 2021, Ferreira 2017 and Thomas 2018 were read as abstracts, not full papers.
 - Confidence for a recreational adult: medium for the order (more effort, more hours); low for the exact hours.
 
+### RULE-REC-06: Pairing a run and a lift on the same day
+- Rule: When a run and a lift share a day, pair upper-body lifting with an easy run. Avoid putting sprints and hard legs on the same day; if it can't be avoided, use the gap and order in RULE-REC-03.
+- Parameters: `best_pair: upper_body + easy_run` · `avoid_pair: hard_legs + hard_run`
+- Applies to: planner, rebalancer
+- Evidence strength: weak (the cost of tired legs is measured; the pairing itself is a judgement)
+- Population studied: 24 moderately trained adults (16 men, 8 women) over six days; see also RULE-REC-03 and RULE-REC-04.
+- Sources:
+  - Doma K, Deakin G, 2015. The acute effect of concurrent training on running performance over 6 days. Research Quarterly for Exercise and Sport 86:387–396. https://doi.org/10.1080/02701367.2015.1053104
+- Caveats: No trial compared pairings. Lifting every other day while running every day for six days cut maximum-effort running and leg strength; easy running was barely affected. Read as abstracts, not full papers.
+- Confidence for a recreational adult: medium
+
+### RULE-REC-07: A day without hard training
+- Rule: Suggest at least one day a week without a hard session. It can be a rest day or something easy. Experienced people who recover well may skip the suggestion.
+- Parameters: `days_without_hard_session_per_week: 1` (range 1–2, judgement)
+- Applies to: planner
+- Evidence strength: none (design choice, not a finding)
+- Population studied: —
+- Sources: none found. No study I located compared a full rest day with an easy day.
+- Caveats: The app must say this is a design choice. Fatigue that builds up over days of combined training is shown in Doma 2015 (RULE-REC-06).
+- Confidence for a recreational adult: low
+
 ### C. A sensible week (targets)
 
 ### RULE-WEEK-01: Running intensity distribution
@@ -238,10 +265,25 @@ Version 1 · researched October 2026, recovery rules (REC-01, 02, 04, 05 and CHE
 - Caveats: Strength training reduced injuries to under a third (RR 0.315); stretching showed no effect. Few included trials were in recreational runners, and estimates were heterogeneous.
 - Confidence for a recreational adult: medium.
 
+### RULE-WEEK-06: What running and lifting do for each other
+- Rule: The app may say that heavy lifting and jumps improve running economy, and that running costs little or no muscle size. It may add that gains in power can be smaller, and that men may gain slightly less leg strength.
+- Parameters: none (messaging rule)
+- Applies to: dashboard, planner
+- Evidence strength: moderate
+- Population studied: Reviews of trained and untrained adults; 59 studies and 1,346 people in Huiberts 2024; 28 well-trained men in Zanini 2025.
+- Sources:
+  - Llanos-Lagos C, Ramirez-Campillo R, Moran J, Sáez de Villarreal E, 2024. Effect of strength training programs in middle- and long-distance runners' economy at different running speeds: a systematic review with meta-analysis. Sports Medicine 54:895–932. https://doi.org/10.1007/s40279-023-01978-y
+  - Zanini M, Folland JP, Wu H, Blagrove RC, 2025. Strength training improves running economy durability and fatigued high-intensity performance in well-trained male runners: a randomized control trial. Medicine & Science in Sports & Exercise 57:1546–1558. https://doi.org/10.1249/MSS.0000000000003685
+  - Huiberts RO, Wüst RCI, van der Zwaard S, 2024. Concurrent strength and endurance training: a systematic review and meta-analysis on the impact of sex and training status. Sports Medicine 54:485–503. https://doi.org/10.1007/s40279-023-01943-9
+  - Lundberg TR, Feuerbacher JF, Sünkeler M, Schumann M, 2022. The effects of concurrent aerobic and strength training on muscle fiber hypertrophy: a systematic review and meta-analysis. Sports Medicine 52:2391–2403. https://doi.org/10.1007/s40279-022-01688-x
+  - Schumann 2022 (see RULE-REC-03).
+- Caveats: Whole-muscle size showed no loss (Schumann 2022), while single muscle fibres may grow slightly less, more with running than cycling (Lundberg 2022). Leg-strength loss was seen in men, not women (Huiberts 2024), and not at all in Schumann 2022. Read as abstracts, not full papers.
+- Confidence for a recreational adult: medium–high
+
 ### D. Skipped sessions and progression
 
 ### RULE-PROG-01: Handling a skipped session
-- Rule: A skipped session is **dropped** by default. It may be **moved** only if the new slot satisfies all spacing rules (RULE-REC-01/02/04) and the week's hard-session cap. Never "make it up" by doubling a later session or adding an extra hard day.
+- Rule: A skipped session is normal and nothing needs catching up. It is **dropped** by default. When the user wants to keep it: first **move** it, then **shorten** it (fewer sets, same weight), then drop it. It may be moved only if the new slot satisfies all spacing rules (RULE-REC-01/02/04) and the week's hard-session cap. Never "make it up" by doubling a later session or adding an extra hard day.
 - Parameters: `skip_policy: drop` · `allow_move_if_spacing_ok: true` · `max_extra_hard_sessions_from_makeup: 0`
 - Applies to: rebalancer
 - Evidence strength: none
@@ -251,8 +293,8 @@ Version 1 · researched October 2026, recovery rules (REC-01, 02, 04, 05 and CHE
 - Confidence for a recreational adult: medium — low downside; the app should tell the user this is a design choice, not a finding.
 
 ### RULE-PROG-02: Weekly running-distance increases
-- Rule: Compare this week's planned/actual distance to the recent baseline. Show a caution when the increase exceeds ~20 %, and a stronger warning above ~30 % (sustained over 2 weeks). Do not enforce a strict 10 % cap.
-- Parameters: `distance_increase_caution_pct: 20` (range 20–30) · `distance_increase_warn_pct: 30` (range 30–40) · `baseline_window_weeks: 2` (range 2–4)
+- Rule: Compare this week's planned/actual distance to the recent baseline. Show a caution when the increase exceeds ~20 %, and a stronger warning above ~30 % (sustained over 2 weeks). Do not enforce a strict 10 % cap. Separately, note a planned run more than 10 % longer than the longest run of the last 30 days. Keep both notes quiet.
+- Parameters: `distance_increase_caution_pct: 20` (range 20–30) · `distance_increase_warn_pct: 30` (range 30–40) · `baseline_window_weeks: 2` (range 2–4) · `long_run_jump_pct: 10` (range 10–30) · `long_run_window_days: 30`
 - Applies to: rebalancer, dashboard
 - Evidence strength: weak–moderate (observational cohorts; one null RCT on the 10 % rule)
 - Population studied: Nielsen 2014 — 874 healthy novice runners with GPS watches. Damsted 2019 — 261 recreational runners preparing for a half marathon. Buist 2008 — 532 novice runners in an RCT (mean age ≈ 40, 57 % women), 6.7 km event.
@@ -260,7 +302,8 @@ Version 1 · researched October 2026, recovery rules (REC-01, 02, 04, 05 and CHE
   - Nielsen RO, Parner ET, Nohr EA, Sørensen H, Lind M, Rasmussen S, 2014. Excessive progression in weekly running distance and risk of running-related injuries: an association which varies according to type of injury. Journal of Orthopaedic & Sports Physical Therapy 44(10):739–747. https://doi.org/10.2519/jospt.2014.5164
   - Damsted C, Parner ET, Sørensen H, Malisoux L, Hulme A, Nielsen RO, 2019. The association between changes in weekly running distance and running-related injury: preparing for a half marathon. Journal of Orthopaedic & Sports Physical Therapy. https://doi.org/10.2519/jospt.2019.8541
   - Buist I, Bredeweg SW, van Mechelen W, Lemmink KA, Pepping GJ, Diercks RL, 2008. No effect of a graded training program on the number of running-related injuries in novice runners: a randomized controlled trial. American Journal of Sports Medicine 36(1):33–39. https://doi.org/10.1177/0363546507307505
-- Caveats: Nielsen's > 30 % group had more distance-related injuries (HR 1.59) but the confidence interval crossed 1 (p = 0.07). Damsted found more injuries when weekly distance rose 20–60 % vs < 20 %. Buist found the 10 %-rule program gave the same injury rate (≈ 20 %) as a faster program. All are novice/recreational, so they transfer well — but none prove a safe threshold.
+  - Schuster Brandt Frandsen J, Hulme A, Parner ET, Møller M, Lindman I, et al., 2025. How much running is too much? Identifying high-risk running sessions in a 5200-person cohort study. British Journal of Sports Medicine 59:1203–1210. https://doi.org/10.1136/bjsports-2024-109380
+- Caveats: The newest and largest cohort (5,205 runners with GPS watches) found a 64 % higher injury rate when one run was 10–30 % longer than the longest of the last 30 days, and no link with week-to-week changes, so the weekly note has weaker support than before (Schuster Brandt Frandsen 2025, read as an abstract). It shows a link, not a cause. Nielsen's > 30 % group had more distance-related injuries (HR 1.59) but the confidence interval crossed 1 (p = 0.07). Damsted found more injuries when weekly distance rose 20–60 % vs < 20 %. Buist found the 10 %-rule program gave the same injury rate (≈ 20 %) as a faster program. All are novice/recreational, so they transfer well — but none prove a safe threshold.
 - Confidence for a recreational adult: medium.
 
 ### RULE-PROG-03: No ACWR-based injury predictions
@@ -371,7 +414,7 @@ Version 1 · researched October 2026, recovery rules (REC-01, 02, 04, 05 and CHE
 ### F. Mobility, stretching, meditation
 
 ### RULE-MOB-01: Stretching
-- Rule: Don't tell users stretching prevents injury. Stretching is fine for range of motion. If static stretching is done before a run, keep it under 60 s per muscle and follow it with dynamic warm-up drills/easy running.
+- Rule: Don't tell users stretching prevents injury, reduces soreness or fixes posture. Stretching is fine for range of motion. If static stretching is done before a run, keep it under 60 s per muscle and follow it with dynamic warm-up drills/easy running.
 - Parameters: `pre_run_static_max_s_per_muscle: 60` (range 30–60) · `require_dynamic_after_static: true`
 - Applies to: planner, check-in
 - Evidence strength: moderate
@@ -379,7 +422,10 @@ Version 1 · researched October 2026, recovery rules (REC-01, 02, 04, 05 and CHE
 - Sources:
   - Behm DG, Blazevich AJ, Kay AD, McHugh M, 2016. Acute effects of muscle stretching on physical performance, range of motion, and injury incidence in healthy active individuals: a systematic review. Applied Physiology, Nutrition, and Metabolism 41(1):1–11. https://doi.org/10.1139/apnm-2015-0235
   - Lauersen JB, Bertelsen DM, Andersen LB, 2014 (see RULE-WEEK-05).
-- Caveats: Static stretching ≥ 60 s per muscle reduced immediate performance (~4.6 %), < 60 s barely (~1.1 %), and the effect largely disappears when dynamic activity follows. Static/PNF stretching had no clear effect on injuries; Lauersen found no protective effect of stretching. No good evidence about stretching *after* running for recovery.
+  - Afonso J, Martins R, Thapa RK, et al., 2026. How effective is stretching for injury prevention? A large-scale systematic review with meta-analysis. Sports Medicine. https://doi.org/10.1007/s40279-026-02559-5
+  - Afonso J, Clemente FM, Nakamura FY, et al., 2021. The effectiveness of post-exercise stretching in short-term and delayed recovery of strength, range of motion and delayed onset muscle soreness. Frontiers in Physiology 12:677581. https://doi.org/10.3389/fphys.2021.677581
+  - Warneke K, Thomas E, Blazevich AJ, et al., 2025. Practical recommendations on stretching exercise: a Delphi consensus statement of international research experts. Journal of Sport and Health Science 14:101067. https://doi.org/10.1016/j.jshs.2025.101067
+- Caveats: A 2026 review found no long-term effect of stretching on injuries (very low to low certainty, mostly men). Static stretching ≥ 60 s per muscle reduced immediate performance (~4.6 %), < 60 s barely (~1.1 %), and the effect largely disappears when dynamic activity follows. Static/PNF stretching had no clear effect on injuries; Lauersen found no protective effect of stretching. Stretching after exercise did not reduce soreness or speed recovery compared with resting (Afonso 2021).
 - Confidence for a recreational adult: high.
 
 ### RULE-MOB-02: Mobility / foam rolling
@@ -403,6 +449,40 @@ Version 1 · researched October 2026, recovery rules (REC-01, 02, 04, 05 and CHE
   - Bühlmayer L, Birrer D, Röthlin P, Faude O, Donath L, 2017. Effects of mindfulness practice on performance-relevant parameters and performance outcomes in sports: a meta-analytical review. Sports Medicine 47(11):2309–2321. https://doi.org/10.1007/s40279-017-0752-9
 - Caveats: Physiological outcomes had wide confidence limits and very large heterogeneity; performance gains were seen in shooting and dart throwing, not endurance sports. I found no solid evidence for specific breathing protocols improving recovery.
 - Confidence for a recreational adult: low.
+
+### RULE-MOB-04: How long to stretch
+- Rule: For lasting flexibility, about 4 minutes per session and 10 minutes per week for an area is enough; more adds nothing. Five minutes a day on one or two tight areas is a sensible habit.
+- Parameters: `stretch_minutes_per_session: 4` · `stretch_minutes_per_week: 10` · `suggested_areas_per_session: 1–2` (judgement)
+- Applies to: planner, dashboard
+- Evidence strength: moderate
+- Population studied: 189 studies, 6,654 adults, 61 % men.
+- Sources:
+  - Ingram LA, Tomkinson GR, d'Unienville NMA, et al., 2025. Optimising the dose of static stretching to improve flexibility: a systematic review, meta-analysis and multivariate meta-regression. Sports Medicine 55:597–617. https://doi.org/10.1007/s40279-024-02143-9
+  - Alizadeh S, Daneshjoo A, Zahiri A, et al., 2023. Resistance training induces improvements in range of motion: a systematic review and meta-analysis. Sports Medicine 53:707–722. https://doi.org/10.1007/s40279-022-01804-x
+- Caveats: The dose is for a flexibility outcome, not the whole body. Lifting with weights improved range of motion as much as stretching did (Alizadeh 2023), so regular lifters may need little extra. Read as abstracts, not full papers.
+- Confidence for a recreational adult: medium–high
+
+### RULE-MOB-05: Which stretch, and when
+- Rule: Before running or lifting, use moving stretches, about 1 minute per muscle. Keep still holds for other times; they and contract-relax stretching work best for lasting flexibility.
+- Parameters: `before_training: moving` · `other_times: still` · `moving_seconds_per_muscle: 60`
+- Applies to: planner, check-in
+- Evidence strength: weak for the running benefit; moderate for flexibility
+- Population studied: 12 recreational runners (Panascì 2025); a review of long-term stretching studies (Konrad 2024).
+- Sources:
+  - Panascì M, Ferrando V, Bisio A, et al., 2025. Moderate-duration dynamic stretching during warm-up improves running economy and running performance in recreational distance runners. International Journal of Sports Physiology and Performance 20:99–108. https://doi.org/10.1123/ijspp.2023-0468
+  - Konrad A, Alizadeh S, Daneshjoo A, et al., 2024. Chronic effects of stretching on range of motion with consideration of potential moderating variables. Journal of Sport and Health Science 13:186–194. https://doi.org/10.1016/j.jshs.2023.06.002
+- Caveats: The running benefit comes from one small crossover study. Long still holds before training slightly lower performance (RULE-MOB-01). Read as abstracts, not full papers.
+- Confidence for a recreational adult: medium
+
+### RULE-MOB-06: Mobility is optional
+- Rule: Offer mobility and stretching as a library and a suggestion. Never put it in the week unless the user asks, and never count days without it.
+- Parameters: `planned_only_if_asked: true` · `streaks: false`
+- Applies to: planner, dashboard
+- Evidence strength: none (user's preference, not research)
+- Population studied: —
+- Sources: none; a design decision of 29 December 2026.
+- Caveats: Saying that it feels good is fine when the user says so. It must not become a claim about injuries or recovery (RULE-MOB-01).
+- Confidence for a recreational adult: —
 
 ### G. Post-workout check-in
 
@@ -446,7 +526,7 @@ Version 1 · researched October 2026, recovery rules (REC-01, 02, 04, 05 and CHE
 
 | Popular rule | What the evidence says | Source |
 |---|---|---|
-| "Never increase weekly mileage by more than 10 %" | An RCT found a 10 %-rule program gave the same injury rate as a faster one. Large jumps (> 20–30 %) are the concern, not 10 %. | Buist 2008; Nielsen 2014; Damsted 2019 |
+| "Never increase weekly mileage by more than 10 %" | An RCT found a 10 %-rule program gave the same injury rate as a faster one. Large weekly jumps (> 20–30 %) were a concern in older studies; the largest one points to single long runs instead. | Buist 2008; Nielsen 2014; Damsted 2019; Schuster Brandt Frandsen 2025 |
 | "Keep ACWR between 0.8 and 1.3 to avoid injury" | No evidence supports ACWR for injury-risk management; ratio artefacts. | Impellizzeri 2020 (×2) |
 | "Stretch before running to prevent injury" | No clear injury effect; long static holds reduce immediate performance. | Behm 2016; Lauersen 2014 |
 | "220 − age is your max HR" | Superseded; Tanaka fits better, especially for older adults. Both carry large individual error. | Tanaka 2001 |
@@ -457,6 +537,7 @@ Version 1 · researched October 2026, recovery rules (REC-01, 02, 04, 05 and CHE
 | "Polarized 80/20 is proven best for everyone" | Polarized ≈ other distributions for time-trial and threshold outcomes; edge only for VO2peak in short programs in trained athletes. | Oliveira 2024; Muñoz 2014 |
 | "Watch calories are accurate" | Errors large, worst during lifting. | Lee 2026; Dooley 2017 |
 | "Foam rolling speeds recovery" | Effects minor to negligible. | Wiewelhove 2019 |
+| "Stretching after training prevents soreness" | No better than resting. | Afonso 2021 |
 | "Riegel predicts your marathon" | Systematically too fast for most recreational runners. | Vickers & Vertosick 2016 |
 
 ---

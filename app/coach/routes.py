@@ -39,6 +39,7 @@ from app.training_rules import (
     HARD_SET_MAX_RIR,
     SETS_PER_MUSCLE_IMPROVE_MIN,
     DISTANCE_BASELINE_WEEKS,
+    LONG_RUN_WINDOW_DAYS,
     RETURN_WEEK_FACTORS,
     SETS_PER_MUSCLE_MAINTAIN_MIN,
     Z3_BOUNDARY_FRACTION_HRR,
@@ -263,12 +264,40 @@ def _day_label(day_index):
     return board.DOW_LABELS[day_index % DAYS_PER_WEEK].title() + (" (last week)" if day_index < 0 else "")
 
 
-def _run_meters(db, start, end):
-    """Imported running distance between two local dates (end excluded)."""
+def _run_distances(db, start, end):
+    """Each imported run's distance between two local dates (end excluded)."""
     # start_time is UTC; a day of margin each side, then filter on local dates.
     window = (datetime.combine(start - timedelta(days=1), datetime.min.time()), datetime.combine(end + timedelta(days=1), datetime.min.time()))
     runs = db.query(Activity).filter(Activity.activity_type == "Run", Activity.start_time >= window[0], Activity.start_time < window[1])
-    return sum(a.distance_meters or 0.0 for a in runs if start <= a.local_start_time.date() < end)
+    return [a.distance_meters or 0.0 for a in runs if start <= a.local_start_time.date() < end]
+
+
+def _run_meters(db, start, end):
+    return sum(_run_distances(db, start, end))
+
+
+def _long_run_note(db, week, today_index, units):
+    """RULE-PROG-02: only for runs still ahead, so the note can change something."""
+    ahead = [
+        (sum(item.distance_meters or 0.0 for item in s.items), s.day_index)
+        for s in (week.sessions if week else [])
+        if s.kind == "run" and s.status == "planned" and s.day_index >= today_index
+    ]
+    if not ahead:
+        return None
+    meters, day_index = max(ahead, key=lambda run: run[0])
+    day = week.week_start + timedelta(days=day_index)
+    longest = max(_run_distances(db, day - timedelta(days=LONG_RUN_WINDOW_DAYS), day), default=0.0)
+    pct = progression.long_run_jump(meters, longest)
+    if pct is None:
+        return None
+    return {
+        "day": _day_label(day_index),
+        "distance": _distance_label(meters, units),
+        "pct": _trim2(pct),
+        "longest": _distance_label(longest, units),
+        "days": LONG_RUN_WINDOW_DAYS,
+    }
 
 
 def _last_workout_date(db, today):
@@ -348,6 +377,7 @@ def _progression_view(db, week_start, today, today_index, rebalancer_sessions):
     return {
         "distance": distance,
         "baseline_weeks": DISTANCE_BASELINE_WEEKS,
+        "long_run": _long_run_note(db, week, today_index, units),
         "days_off": days_off,
         "return_options": options,
         "eased": round(week.eased_factor * 100) if week and week.eased_factor else None,
