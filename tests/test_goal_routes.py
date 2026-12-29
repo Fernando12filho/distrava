@@ -25,7 +25,7 @@ from app import create_app
 from app.coach import routes as coach_routes
 from app.coach.keystore import MemoryKeystore
 from app.coach.providers import FakeProvider
-from app.models import CoachLlmCall, CoachSession, TrainingProfile, UserSettings
+from app.models import CoachLlmCall, CoachProposal, CoachSession, TrainingProfile, UserSettings
 
 WEEK = "2026-10-19"
 PRESSURE = ("missed", "failed", "streak", "behind", "overdue")
@@ -439,3 +439,59 @@ def test_an_existing_profile_gains_the_new_fields_and_keeps_its_row():
     assert {"avoid", "usual_run_meters"} <= columns
     profile = sessionmaker(bind=engine)().query(TrainingProfile).one()
     assert (profile.runs_per_week, profile.goal, profile.avoid) == (2, "Half marathon every month", None)
+
+
+# --- the button goes once the coach's plan is on the board (#83, DS-29) -------------------
+
+
+def _planned_by_coach(keyed, fake, db_session, week=WEEK):
+    """The coach adds a run to the week and you accept it."""
+    call = {"week_start": week, "day": 4, "kind": "run", "focus": "Easy run", "planned_effort": "easy", "reason": "Friday is free."}
+    item = {"exercise": "easy_run", "sets": None, "reps": None, "duration_seconds": None, "distance_meters": 5000}
+    fake.replies += [{"tool_calls": [{"name": "add_session", "input": {**call, "items": [item]}}]}, {"text": "A run on Friday."}]
+    keyed.post(f"/coach/weeks/{week}/ask", data={"message": "Plan this week with a run of 5 km"})
+    proposal = db_session.query(CoachProposal).order_by(CoachProposal.id.desc()).first()
+    assert proposal.status == "pending", proposal.reply
+    keyed.post(f"/coach/proposals/{proposal.id}/accept")
+    db_session.expire_all()
+    return proposal
+
+
+def test_plan_this_week_goes_once_the_coachs_plan_is_accepted(keyed, fake, db_session):
+    _finish_fit(keyed)
+    _planned_by_coach(keyed, fake, db_session)
+
+    assert _plan_area(_page(keyed)) is None
+    # The next week isn't planned yet, so it still offers.
+    assert _plan_area(_page(keyed, "2026-10-26")) is not None
+
+
+def test_a_week_planned_from_another_week_counts_too(keyed, fake, db_session):
+    _finish_fit(keyed)
+    call = {"week_start": "2026-10-26", "day": 4, "kind": "run", "focus": "Easy run", "planned_effort": "easy", "reason": "Friday is free."}
+    item = {"exercise": "easy_run", "sets": None, "reps": None, "duration_seconds": None, "distance_meters": 5000}
+    fake.replies += [
+        {"tool_calls": [{"name": "get_week", "input": {"week_start": "2026-10-26"}}]},
+        {"tool_calls": [{"name": "add_session", "input": {**call, "items": [item]}}]},
+        {"text": "Next week has a run on Friday."},
+    ]
+    keyed.post(f"/coach/weeks/{WEEK}/ask", data={"message": "Plan next week with a run of 5 km"})
+    proposal = db_session.query(CoachProposal).one()
+    assert proposal.status == "pending", proposal.reply
+    # DS-30: the chat, the same on every week, leads to the week the preview is in.
+    assert 'href="/coach/?week=2026-10-26">See preview</a>' in _page(keyed)
+    keyed.post(f"/coach/proposals/{proposal.id}/accept")
+
+    assert _plan_area(_page(keyed, "2026-10-26")) is None
+    assert _plan_area(_page(keyed)) is not None
+
+
+def test_plan_this_week_is_back_after_undo_or_when_the_plan_is_removed(keyed, fake, db_session):
+    _finish_fit(keyed)
+    proposal = _planned_by_coach(keyed, fake, db_session)
+    keyed.post(f"/coach/proposals/{proposal.id}/undo")
+    assert _plan_area(_page(keyed)) is not None
+
+    _planned_by_coach(keyed, fake, db_session)
+    keyed.post(f"/coach/sessions/{db_session.query(CoachSession).one().id}/delete")
+    assert _plan_area(_page(keyed)) is not None

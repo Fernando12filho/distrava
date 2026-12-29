@@ -77,7 +77,7 @@
 <h2 class="p-section">Latest <a class="p-link" href="{{ url_for('main.activity_list') }}">All</a></h2>
 <div class="p-rows">
   {% for a in recent[:3] %}
-  <a class="p-row" href="{{ url_for('main.activity_detail', activity_id=a.id) }}">
+  <a class="p-row" href="{{ url_for('main.activity_detail', activity_id=a.id, **{'from': 'today'}) }}">
     <span class="p-dot" style="background:{{ a.dot }}"></span>
     <div class="p-row-main"><div class="p-row-title">{{ a.type }}</div><div class="p-row-sub">{{ a.date }} · {{ a.dur }}</div></div>
     <span class="p-row-num">{{ a.dist }}</span>

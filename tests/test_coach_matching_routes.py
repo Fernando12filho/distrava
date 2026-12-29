@@ -82,7 +82,7 @@ def test_a_confirmed_session_shows_its_activity_and_no_more_suggestion(client, d
     html = _board(client)
 
     assert "Import matches" not in html
-    assert f'href="/activities/{run.id}"' in html
+    assert f'href="/activities/{run.id}?from=coach&amp;week=' in html
 
 
 def test_confirming_an_activity_that_does_not_fit_is_rejected(client, db_session, run_on):

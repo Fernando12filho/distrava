@@ -135,7 +135,7 @@
       </div>
       <div>
         {% for a in recent %}
-        <a class="recent-row" href="{{ url_for('main.activity_detail', activity_id=a.id) }}">
+        <a class="recent-row" href="{{ url_for('main.activity_detail', activity_id=a.id, **{'from': 'today'}) }}">
           <span class="mono" style="font-size:12px; color:var(--text-secondary);">{{ a.date }}</span>
           <div class="recent-row-meta">
             <span class="type-pill"><span class="type-dot" style="background:{{ a.dot }};"></span><span class="type-label">{{ a.type }}</span></span>

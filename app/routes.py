@@ -387,6 +387,23 @@ def rate_effort(activity_id):
     return redirect(target, code=303)
 
 
+def _came_from(args):
+    """DS-31: where "back" on an activity goes, as {url, label, params}. The page that
+    links here names itself; anything else means the Activities list."""
+    source = args.get("from")
+    if source == "today":
+        label = "Today" if current_app.config.get("LAYOUT") == "phone" else "Dashboard"
+        return {"url": url_for("main.dashboard"), "label": label, "params": {"from": "today"}}
+    if source == "coach":
+        try:
+            week = date.fromisoformat(args.get("week", "")).isoformat()
+        except ValueError:
+            week = None
+        if week:
+            return {"url": url_for("coach.board_page", week=week), "label": "Coach", "params": {"from": "coach", "week": week}}
+    return {"url": url_for("main.activity_list"), "label": "Activities", "params": {}}
+
+
 @bp.route("/activities/<int:activity_id>")
 def activity_detail(activity_id):
     db = get_db()
@@ -445,6 +462,7 @@ def activity_detail(activity_id):
         activity=activity,
         newer=newer,
         older=older,
+        came_from=_came_from(request.args),
         display_title=_detail_page_title(activity),
         category=category,
         splits=splits,

@@ -228,3 +228,49 @@ def test_a_lift_says_nothing_about_routes(phone, make_activity):
     html = phone.get(f"/activities/{_lift(make_activity, date.today()).id}").get_data(as_text=True)
 
     assert "route" not in re.sub(r"<script.*?</script>", "", html, flags=re.S).lower()
+
+
+# DS-31 (#83): back goes where you came from ----------------------------------------
+
+
+def _back(html):
+    return re.search(r'<a class="p-back" href="([^"]+)">‹ ([^<]+)</a>', html).groups()
+
+
+def test_back_goes_to_activities_unless_told_otherwise(phone, make_activity):
+    run = _run(make_activity, date.today())
+
+    for query in ("", "?from=nowhere", "?from=coach", "?from=coach&week=soon", "?from=https://example.com"):
+        assert _back(phone.get(f"/activities/{run.id}{query}").get_data(as_text=True)) == ("/activities", "Activities"), query
+
+
+def test_an_activity_opened_from_the_coach_goes_back_to_that_week(phone, make_activity):
+    run = _run(make_activity, date.today())
+    week = (date.today() - timedelta(days=date.today().weekday())).isoformat()
+
+    html = phone.get("/coach/").get_data(as_text=True)
+    link = re.search(rf'href="(/activities/{run.id}[^"]*)"', html).group(1).replace("&amp;", "&")
+
+    assert _back(phone.get(link).get_data(as_text=True)) == (f"/coach/?week={week}", "Coach")
+
+
+def test_an_activity_opened_from_today_goes_back_to_today(phone, make_activity):
+    run = _run(make_activity, date.today())
+
+    html = phone.get("/dashboard").get_data(as_text=True)
+    link = re.search(rf'href="(/activities/{run.id}[^"]*)"', html).group(1).replace("&amp;", "&")
+
+    assert _back(phone.get(link).get_data(as_text=True)) == ("/dashboard", "Today")
+
+
+def test_rating_or_browsing_from_there_keeps_the_way_back(phone, make_activity):
+    run = _run(make_activity, date.today())
+    _run(make_activity, date.today() - timedelta(days=1))
+
+    html = phone.get(f"/activities/{run.id}?from=today").get_data(as_text=True)
+
+    older = re.search(r'data-nav="older" href="([^"]+)"', html).group(1)
+    assert _back(phone.get(older).get_data(as_text=True)) == ("/dashboard", "Today")
+    came_from = re.search(r'name="next" value="([^"]+)"', html).group(1)
+    rated = phone.post(f"/activities/{run.id}/effort", data={"rpe": "4", "next": came_from}, follow_redirects=True)
+    assert _back(rated.get_data(as_text=True)) == ("/dashboard", "Today")

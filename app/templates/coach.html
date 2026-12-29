@@ -72,7 +72,7 @@
           <button type="submit" class="btn btn-primary">Set the next goal</button>
         </form>
         {% elif plan_week and provider_connected %}
-        <form method="post" action="{{ url_for('coach.ask_coach', week=week_start.isoformat()) }}" data-plan-week data-saving-form data-busy-label="Planning…">
+        <form method="post" action="{{ url_for('coach.ask_coach', week=week_start.isoformat()) }}" data-plan-week data-live-form data-ask data-busy-label="Planning…">
           <input type="hidden" name="message" value="{{ plan_week }} toward my goal." />
           <button type="submit" class="btn btn-primary">{{ plan_week }}</button>
         </form>
@@ -472,12 +472,12 @@
         {% if m.options %}
         <div class="goal-options ask-options">
           {% for option in m.options %}
-          <form method="post" action="{{ m.ask_url }}" data-live-form data-busy-label="Thinking…"><input type="hidden" name="message" value="{{ option }}" /><button type="submit" class="goal-option">{{ option }}</button></form>
+          <form method="post" action="{{ m.ask_url }}" data-live-form data-ask data-busy-label="Thinking…"><input type="hidden" name="message" value="{{ option }}" /><button type="submit" class="goal-option">{{ option }}</button></form>
           {% endfor %}
           <span class="goal-why">or type your own answer below</span>
         </div>
         {% endif %}
-        {% if m.note %}<div class="msg-note-row"><span class="msg-note">{{ m.note }}</span>
+        {% if m.note %}<div class="msg-note-row">{% if m.preview_url and not m.preview_here %}<a class="quiet-btn" href="{{ m.preview_url }}">See preview</a>{% else %}<span class="msg-note">{{ m.note }}</span>{% endif %}
           {%- if m.undo_id %}<form method="post" action="{{ url_for('coach.undo_proposal', proposal_id=m.undo_id) }}" data-live-form data-busy-label="…"><button type="submit" class="quiet-btn">Undo</button></form>{% endif -%}
         </div>{% endif %}
         {% endfor %}
@@ -559,7 +559,7 @@
     <div class="coach-panel-foot">
       {# DS-07: one box that grows as you type, the send arrow inside it. While the
          coach works, the thread's "Coach is thinking…" is the loading state. #}
-      <form method="post" action="{{ url_for('coach.ask_coach', week=week_start.isoformat()) }}" class="composer" data-live-form data-busy-label="">
+      <form method="post" action="{{ url_for('coach.ask_coach', week=week_start.isoformat()) }}" class="composer" data-live-form data-ask data-busy-label="">
         <textarea name="message" rows="1" maxlength="1000" required placeholder="{{ 'The coach is working…' if coach.working else 'Ask your coach…' }}" aria-label="Message the coach"{% if coach.working %} disabled{% endif %}></textarea>
         <button type="submit" class="composer-send" title="Send (Enter)" aria-label="Send">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
