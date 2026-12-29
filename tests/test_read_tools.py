@@ -39,7 +39,7 @@ def _slugs(result):
 def test_legs_with_dumbbells_only_includes_bodyweight_but_no_barbell():
     found = _search(muscle_groups=["legs"], equipment=["dumbbell"], category="strength")
 
-    assert set(_slugs(found)) == {"walking_lunge", "calf_raise"}
+    assert set(_slugs(found)) == {"walking_lunge", "calf_raise", "goblet_squat", "nordic_curl"}
 
 
 def test_bodyweight_always_fits_even_with_no_equipment_named():
@@ -51,7 +51,9 @@ def test_bodyweight_always_fits_even_with_no_equipment_named():
 def test_no_equipment_filter_means_any_equipment():
     found = _search(muscle_groups=["back"])
 
-    assert set(_slugs(found)) == {"pull_up", "barbell_row", "dumbbell_row"}
+    assert set(_slugs(found)) == {
+        "pull_up", "barbell_row", "dumbbell_row", "lat_pulldown", "seated_cable_row", "back_extension"
+    }
 
 
 def test_like_finds_stand_ins_for_the_same_muscle_group():

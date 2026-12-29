@@ -52,4 +52,5 @@ scope and TDD build order.
 
 ## License
 
-MIT
+MIT, except the exercise drawings in `app/static/exercises/`, which are by
+Everkinetic under CC BY-SA 4.0

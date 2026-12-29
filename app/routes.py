@@ -19,7 +19,8 @@ from flask import (
 )
 from sqlalchemy import and_, func, or_
 
-from app import analytics, parser, training_rules
+from app import analytics, library, parser, training_rules
+from app.coach.catalog import CATALOG
 from app import health_sync as health_sync_module
 from app.coach import assistant
 from app.coach import profile as training_profile
@@ -692,6 +693,55 @@ def more_page():
     if current_app.config.get("LAYOUT") != "phone":
         return redirect(url_for("main.dashboard"))
     return render_template("more.html", build_version=current_app.config.get("BUILD_VERSION"))
+
+
+def _library_entry(slug):
+    entry = next(e for e in CATALOG if e["slug"] == slug)
+    detail = library.DETAILS[slug]
+    equipment = entry["equipment"].replace("_", " ") if entry["equipment"] != "none" else "no equipment"
+    return {**detail, "slug": slug, "name": entry["name"], "equipment": equipment, "level_label": library.LEVELS[detail["level"]]}
+
+
+def _library_origin():
+    """The Coach week an exercise was opened from, kept while moving between its swaps."""
+    came_from = _came_from(request.args)
+    return came_from if came_from["params"].get("from") == "coach" else None
+
+
+# DS-32: the library is a place to look things up, never part of the plan.
+@bp.route("/library")
+def library_page():
+    groups = [{**g, "exercises": [_library_entry(s) for s in g["slugs"]]} for g in library.MOBILITY["groups"]]
+    muscles = [{**m, "main": [_library_entry(slot[0])["name"] for slot in m["slots"]] if m["ranked"] else []} for m in library.MUSCLES]
+    return render_template("library.html", muscles=muscles, mobility=library.MOBILITY, mobility_groups=groups)
+
+
+@bp.route("/library/muscles/<key>")
+def library_muscle(key):
+    muscle = library.muscle(key)
+    if muscle is None:
+        abort(404)
+    main = [slot[0] for slot in muscle["slots"]] if muscle["ranked"] else []
+    exercises = [
+        {**_library_entry(slug), "role": "Main" if slug in main else "Extra" if slug in muscle["add_ons"] else ""}
+        for slug in library.exercise_slugs(muscle)
+    ]
+    return render_template("library_muscle.html", muscle=muscle, exercises=exercises, levels=library.LEVELS, level_help=library.LEVEL_HELP)
+
+
+@bp.route("/library/exercises/<slug>")
+def library_exercise(slug):
+    if slug not in library.DETAILS:
+        abort(404)
+    return render_template(
+        "library_exercise.html",
+        exercise=_library_entry(slug),
+        level_help=library.LEVEL_HELP[library.DETAILS[slug]["level"]],
+        swaps=[_library_entry(s) for s in library.swaps_for(slug)],
+        muscles=library.muscles_of(slug),
+        is_mobility=library.is_mobility(slug),
+        origin=_library_origin(),
+    )
 
 
 @bp.route("/records")

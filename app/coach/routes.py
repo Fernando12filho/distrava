@@ -9,7 +9,7 @@ from pathlib import Path
 from flask import Blueprint, Response, abort, current_app, jsonify, redirect, render_template, request, stream_with_context, url_for
 from sqlalchemy import func
 
-from app import analytics
+from app import analytics, library
 from app.coach import agent, assistant, board, goals, hard_sets, progression, rebalancer, rules, set_log, volume
 from app.coach import profile as coach_profile
 from app.coach import tools as coach_tools
@@ -129,6 +129,7 @@ def _session_view(session, units):
             "log_kind": _log_kind(item),
             "logged": _logged_view(item, units),
             "locked": _locked_by_log(item),
+            "in_library": item.exercise.slug in library.DETAILS,
         }
         for item in session.items
     ]
@@ -830,7 +831,9 @@ def _attach_exercise_choices(db, session):
     catalog = _catalog_entries(db)
     in_session = [e["slug"] for e in session["exercises"]]
     for item in session["exercises"]:
-        item["swap_groups"] = board.exercise_choices(catalog, (item["category"],), item["activity_type"], exclude=in_session)
+        item["swap_groups"] = board.exercise_choices(
+            catalog, (item["category"],), item["activity_type"], exclude=in_session, good_swaps=library.swaps_for(item["slug"])
+        )
     categories = ADDABLE_CATEGORIES.get(session["kind"], ())
     session["add_groups"] = board.exercise_choices(catalog, categories, None, exclude=in_session) if categories else []
     session["log_open"] = request.args.get("log") == "1" or any(

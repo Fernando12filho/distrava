@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_explain.html" import explain %}
+{% block title %}{{ muscle.name }}{% endblock %}
+{% block topbar_left %}
+<div class="breadcrumb"><a href="{{ url_for('main.library_page') }}">← Library</a><span class="sep">/</span><span class="current">{{ muscle.name }}</span></div>
+{% endblock %}
+
+{% block content %}
+<div class="container lib">
+  <h1 class="page-title">{{ muscle.name }}</h1>
+  <p class="lib-sub">{{ muscle.note }}</p>
+  <section class="card lib-list">
+    {% for e in exercises %}
+    <a class="lib-row" href="{{ url_for('main.library_exercise', slug=e.slug) }}">
+      <span class="lib-name">{{ e.name }}{% if e.role %} <span class="lib-role">{{ e.role }}</span>{% endif %}</span>
+      <span class="lib-meta">{{ e.equipment }} · {{ e.level_label }}</span>
+    </a>
+    {% endfor %}
+  </section>
+  {% call explain(muscle.sources|join(' · ') or 'Our judgement') %}
+  {% for key, label in levels.items() %}<p><b>{{ label }}:</b> {{ level_help[key] }}</p>{% endfor %}
+  <p><b>Main</b> is a good one to start from; the others replace it. <b>Extra</b> adds something the main one misses.</p>
+  <p>Levels and the choice of exercises are our judgement; no study ranks them. Machines and free weights give similar results, so use what you like.</p>
+  {% endcall %}
+</div>
+{% endblock %}

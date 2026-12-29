@@ -391,7 +391,7 @@
         {% for item in selected.exercises %}
         <div class="p-exercise">
           <div class="p-row-main">
-            <div class="p-row-title">{{ item.name }}</div>
+            <div class="p-row-title">{% if item.in_library %}<a class="lib-link" href="{{ url_for('main.library_exercise', slug=item.slug, **{'from': 'coach', 'week': week_start.isoformat()}) }}">{{ item.name }}</a>{% else %}{{ item.name }}{% endif %}</div>
             <div class="p-row-sub">{{ item.muscle|replace('_', ' ') }}{% if item.shape not in ('distance', 'duration') %} · {{ item.volume }}{% endif %}</div>
           </div>
           {% if item.shape == 'distance' %}

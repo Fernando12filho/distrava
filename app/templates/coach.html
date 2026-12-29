@@ -331,7 +331,7 @@
       <div class="exercise-header-row"><span>Exercise</span><span>Suggested</span><span>Muscle</span><span></span></div>
       {% for item in selected.exercises %}
       <div class="exercise-row">
-        <span>{{ item.name }}</span>
+        <span>{% if item.in_library %}<a class="lib-link" href="{{ url_for('main.library_exercise', slug=item.slug, **{'from': 'coach', 'week': week_start.isoformat()}) }}">{{ item.name }}</a>{% else %}{{ item.name }}{% endif %}</span>
         {% if item.shape == 'distance' %}
         <form method="post" action="{{ url_for('coach.edit_volume', item_id=item.id) }}" class="volume-form">
           <input class="volume-input wide" type="text" inputmode="decimal" name="distance" value="{{ item.form.distance }}" aria-label="Distance" />

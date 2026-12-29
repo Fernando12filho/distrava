@@ -156,6 +156,8 @@ def test_on_load_the_chat_opens_at_the_last_message(browser, server, fake):
         page.fill(".composer textarea", f"Question {n}")
         page.click(".composer button[type=submit]")
         page.wait_for_selector(f"text=Answer number {n}")
+        # The words stream in just before the chat takes the next message.
+        page.wait_for_selector(".composer:not(.is-saving)")
 
     page.reload(wait_until="networkidle")
 
@@ -242,3 +244,17 @@ def test_a_message_streams_its_steps_and_answer_then_shows_the_saved_thread(brow
     thread = page.inner_text(".coach-thread")
     assert "Last week was quiet. This one is fine." in thread
     assert "1 step" in thread.lower()  # shown in capitals by CSS
+
+
+@pytest.mark.parametrize("width", [1280, 1440])
+def test_swap_and_remove_stay_inside_the_session_card(browser, server, width):
+    page = _open(browser, server, width=width)
+    page.click("text=Chest & Triceps")
+    page.wait_for_selector(".exercise-row")
+
+    inside = page.evaluate("""() => {
+        const card = document.querySelector('.session-detail').getBoundingClientRect();
+        return [...document.querySelectorAll('.exercise-row button, .exercise-row select')]
+            .every((control) => control.getBoundingClientRect().right <= card.right);
+    }""")
+    assert inside

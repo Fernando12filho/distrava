@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% import "_library_exercise.html" as lib %}
+{% block title %}{{ exercise.name }}{% endblock %}
+{% block topbar_left %}
+<div class="breadcrumb">
+  {% if origin %}<a href="{{ origin.url }}">← {{ origin.label }}</a>
+  {% elif muscles %}<a href="{{ url_for('main.library_muscle', key=muscles[0].key) }}">← {{ muscles[0].name }}</a>
+  {% else %}<a href="{{ url_for('main.library_page') }}">← Library</a>{% endif %}
+  <span class="sep">/</span><span class="current">{{ exercise.name }}</span>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="container lib lib-one">
+  <h1 class="page-title">{{ exercise.name }}</h1>
+  {{ lib.facts(exercise, level_help, is_mobility) }}
+  {% if swaps %}
+  <h2 class="lib-h2">If it's taken</h2>
+  <section class="card lib-list">
+    {% for e in swaps %}
+    <a class="lib-row" href="{{ url_for('main.library_exercise', slug=e.slug, **(origin.params if origin else {})) }}"><span class="lib-name">{{ e.name }}</span><span class="lib-meta">{{ e.equipment }} · {{ e.level_label }}</span></a>
+    {% endfor %}
+  </section>
+  {% endif %}
+  {{ lib.credit(exercise) }}
+</div>
+{% endblock %}

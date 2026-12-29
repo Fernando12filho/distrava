@@ -1,6 +1,6 @@
-# Distrava — Running and lifting together (draft for review)
+# Distrava — Running and lifting together
 
-Draft, 29 December 2026 · **not a rule yet, nothing in the app changes**
+Approved 29 December 2026 · the rules live in `training-rules.md`; this is the evidence behind them
 
 What each one does for the other, what to be careful with, and how the coach could use it.
 Most studies were read as summaries, not full papers. "Judgement" marks what no study answers.

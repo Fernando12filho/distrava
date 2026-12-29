@@ -1,0 +1,19 @@
+{# What both layouts show about one exercise. #}
+{% macro facts(exercise, level_help, is_mobility) %}
+  {% if exercise.picture %}
+  <figure class="lib-pics">
+    {% for n in (1, 2) %}<img src="{{ url_for('static', filename='exercises/' ~ exercise.slug ~ '-' ~ n ~ '.svg') }}" alt="{{ exercise.name }}, position {{ n }} of 2" />{% endfor %}
+  </figure>
+  {% if exercise.picture_note %}<p class="lib-note">{{ exercise.picture_note }}</p>{% endif %}
+  {% endif %}
+  <p class="lib-how">{{ exercise.how }}</p>
+  <dl class="lib-facts">
+    <div><dt>Works</dt><dd>{{ exercise.works }}</dd></div>
+    <div><dt>Equipment</dt><dd>{{ exercise.equipment|capitalize }}</dd></div>
+    {% if not is_mobility %}<div><dt>Level</dt><dd>{{ exercise.level_label }}<small>{{ level_help }}</small></dd></div>{% endif %}
+  </dl>
+  {% if is_mobility %}<p class="lib-note">Go to a mild pull, never pain. Stop if you feel sharp pain, numbness or tingling.</p>{% endif %}
+{% endmacro %}
+{% macro credit(exercise) %}
+  <p class="lib-credit">Descriptions are ours.{% if exercise.picture %} Drawings: Everkinetic, CC BY-SA 4.0.{% endif %}</p>
+{% endmacro %}
