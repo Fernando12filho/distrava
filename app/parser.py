@@ -4,6 +4,7 @@ import io
 import zipfile
 from datetime import date, datetime, timedelta, timezone
 from math import atan2, cos, radians, sin, sqrt
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import defusedxml.ElementTree as ET
 
@@ -51,6 +52,12 @@ HEART_RATE_STATISTIC_TYPE = "HKQuantityTypeIdentifierHeartRate"
 # One reading a day, measured by the watch. RULE-METRIC-01 uses its recent median.
 RESTING_HEART_RATE_TYPE = "HKQuantityTypeIdentifierRestingHeartRate"
 
+# The zone a workout happened in, e.g. "America/New_York", as the watch recorded it.
+TIME_ZONE_KEY = "HKTimeZone"
+WORKOUT_CHILD_TAGS = {
+    "MetadataEntry", "WorkoutEvent", "WorkoutStatistics", "WorkoutActivity", "WorkoutRoute", "FileReference",
+}
+
 GPX_NS = {
     "gpx": "http://www.topografix.com/GPX/1/1",
     "gpxtpx": "http://www.garmin.com/xmlschemas/TrackPointExtension/v1",
@@ -85,8 +92,22 @@ def _parse_apple_date(raw):
     return datetime.strptime(raw, APPLE_DATE_FMT).astimezone(timezone.utc).replace(tzinfo=None)
 
 
-def _apple_offset_minutes(raw):
-    return int(datetime.strptime(raw, APPLE_DATE_FMT).utcoffset().total_seconds() // 60)
+def _workout_offset_minutes(raw, zone_name):
+    """The offset where and when the workout happened (#16).
+
+    Apple writes every date in the offset of the day the export was made, so a
+    summer workout in a winter export reads an hour off; the workout's own zone
+    gives the right one.
+    """
+    moment = datetime.strptime(raw, APPLE_DATE_FMT)
+    if zone_name:
+        try:
+            moment = moment.astimezone(ZoneInfo(zone_name))
+        except (ZoneInfoNotFoundError, ValueError, OSError):
+            # An unknown name, or a device without a zone database: the
+            # export's own offset is the best that's left.
+            pass
+    return int(moment.utcoffset().total_seconds() // 60)
 
 
 def _drop_overlapping_duplicates(windows):
@@ -113,6 +134,7 @@ def _collect_workout_windows(xml_bytes):
     pending_distance_meters = None
     pending_route_file = None
     pending_hr_summary = (None, None)
+    pending_zone = None
 
     for _, elem in ET.iterparse(io.BytesIO(xml_bytes), events=("end",)):
         tag = elem.tag
@@ -132,6 +154,9 @@ def _collect_workout_windows(xml_bytes):
                     float(average) if average else None,
                     float(maximum) if maximum else None,
                 )
+        elif tag == "MetadataEntry":
+            if elem.get("key") == TIME_ZONE_KEY:
+                pending_zone = elem.get("value")
         elif tag == "FileReference":
             path = elem.get("path")
             if path and path.endswith(".gpx"):
@@ -150,7 +175,7 @@ def _collect_workout_windows(xml_bytes):
                     "activity_type": _normalize_activity_type(elem.get("workoutActivityType")),
                     "start_time": _parse_apple_date(elem.get("startDate")),
                     "end_time": _parse_apple_date(elem.get("endDate")),
-                    "utc_offset_minutes": _apple_offset_minutes(elem.get("startDate")),
+                    "utc_offset_minutes": _workout_offset_minutes(elem.get("startDate"), pending_zone),
                     "duration_seconds": _to_seconds(elem.get("duration"), elem.get("durationUnit")),
                     "distance_meters": distance_meters,
                     "source_device": elem.get("sourceName"),
@@ -162,6 +187,9 @@ def _collect_workout_windows(xml_bytes):
             pending_distance_meters = None
             pending_route_file = None
             pending_hr_summary = (None, None)
+        # Sleep and other records carry a zone too; it must not reach the next workout.
+        if tag not in WORKOUT_CHILD_TAGS:
+            pending_zone = None
         elem.clear()
     return _drop_overlapping_duplicates(windows), me_attrs
 

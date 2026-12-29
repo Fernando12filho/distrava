@@ -85,8 +85,8 @@
         <span class="mid">M1</span>
         <h2>Trust the data</h2>
         <p class="summary">Your imports are complete and every date, time and distance is right.</p>
-        <div class="progress"><span style="width:92%"></span></div>
-        <span class="count">11 / 12 done</span>
+        <div class="progress"><span style="width:100%"></span></div>
+        <span class="count">12 / 12 done</span>
       </header>
       <ul>
         <li class="item st-done">
@@ -139,10 +139,10 @@
           <span class="feature">Spot-check against Apple Fitness for a few known runs</span>
           <span class="notes">2026-10-20: all match</span>
         </li>
-        <li class="item st-todo">
-          <span class="chip st-todo">Not started</span>
-          <span class="feature">Winter-time and travel start times are 1–2 h off</span>
-          <span class="notes">low impact: 308 activities show 1 h late, 1 on the wrong day. Apple&#x27;s export writes all dates in the export-time offset; each workout&#x27;s own <code>HKTimeZone</code> tag fixes it. Needs <code>ai-jail --map /var/db/timezone</code> to verify · #16</span>
+        <li class="item st-done">
+          <span class="chip st-done">Done</span>
+          <span class="feature">Winter-time and travel start times are right</span>
+          <span class="notes">2026-12-28: an export writes every date in the offset of the day it was made, so workouts from the other season read an hour off. The importer now uses each workout&#x27;s own <code>HKTimeZone</code>; importing an export again corrects workouts already there. Checked by importing a real export into a copy of the database: only the offsets changed. The iPhone&#x27;s Apple Health sync already did this · #16</span>
         </li>
         <li class="item st-done">
           <span class="chip st-done">Done</span>
@@ -384,8 +384,8 @@
         <span class="mid">M5</span>
         <h2>On your phone</h2>
         <p class="summary">Distrava runs on your iPhone from the same Python code, with phone-made screens. iOS first; Android once iOS works. MVP (2026-12-01): on your phone through TestFlight, your history on it, workouts from Apple Health arriving by themselves, your choice of AI.</p>
-        <div class="progress"><span style="width:31%"></span></div>
-        <span class="count">4 / 13 done</span>
+        <div class="progress"><span style="width:33%"></span></div>
+        <span class="count">4 / 12 done</span>
       </header>
       <ul>
         <li class="item st-done">
@@ -413,15 +413,10 @@
           <span class="feature">MVP 1. On your iPhone through TestFlight, updates arrive by themselves</span>
           <span class="notes">Your existing developer team and TestFlight record, a release script on the Mac: build number, archive, automatic signing with your Xcode login (an App Store Connect API key optional), upload; internal testing, no App Review. 2026-12-01: <code>scripts/release_ios.py</code> and <code>docs/ios-release.md</code> ready; the app builds for a real iPhone (unsigned check, 94 MB); ships as version 2.0 of your existing app <code>com.fernandomelo.distrava</code> (HealthKit already set up); MIT licence added. First build uploaded 2026-12-01 (<code>202612012003</code>) after two account fixes on your side (Xcode login renewed, App Store Connect record created); next: you in the internal testing group, Automatic Updates on · #51</span>
         </li>
-        <li class="item st-todo">
-          <span class="chip st-todo">Not started</span>
-          <span class="feature">MVP 2. Your history on the phone, once</span>
-          <span class="notes">Drop a copy of <code>fitness.db</code> in the app&#x27;s folder (Finder / Files); the phone becomes the home of your data · #52</span>
-        </li>
         <li class="item st-in_progress">
           <span class="chip st-in_progress">In progress</span>
           <span class="feature">MVP 3a. Apple Health: new workouts on open and pull-to-refresh</span>
-          <span class="notes">2026-12-03 built: connect once on Today, then syncs on opening and coming back to the app (at most every 5 min), on a pull at the top of Today or Activities, and from More → Sync now (DS-25). Read-only. Only what&#x27;s new since the last sync is read (HealthKit anchor, kept in the database); a workout already there from an export, or logged by the phone and the watch at once, is skipped. A synced workout is built by the same code as an export import and checked equal to it. On the simulator: the real HealthKit answers and its permission sheet shows our text. 2026-12-04: first iPhone try said &quot;couldn&#x27;t sync&quot;; the bridge&#x27;s way of reading values was wrong on any device, now checked on the Mac against real HealthKit objects; a failed sync shows its full error on More with Copy details. Then the app closed by itself soon after opening, sooner on Activities: the first sync read years of workouts at once. Now 25 at a time, each batch kept; a sync the phone cut off isn&#x27;t restarted by itself (More: Try again). Left: your iPhone with real workouts (TestFlight) · #53</span>
+          <span class="notes">2026-12-03 built: connect once on Today, then syncs on opening and coming back to the app (at most every 5 min), on a pull at the top of Today or Activities, and from More → Sync now (DS-25). Read-only. Only what&#x27;s new since the last sync is read (HealthKit anchor, kept in the database); a workout already there from an export, or logged by the phone and the watch at once, is skipped. A synced workout is built by the same code as an export import and checked equal to it. On the simulator: the real HealthKit answers and its permission sheet shows our text. 2026-12-04: first iPhone try said &quot;couldn&#x27;t sync&quot;; the bridge&#x27;s way of reading values was wrong on any device, now checked on the Mac against real HealthKit objects; a failed sync shows its full error on More with Copy details. Then the app closed by itself soon after opening, sooner on Activities: the first sync read years of workouts at once. Now 25 at a time, each batch kept; a sync the phone cut off isn&#x27;t restarted by itself (More: Try again). Left: your iPhone with real workouts (TestFlight) · #53 (on hold 2026-12-28, your call: workouts arrive; the page can still say &quot;syncing…&quot; after a finished sync)</span>
         </li>
         <li class="item st-todo">
           <span class="chip st-todo">Not started</span>
