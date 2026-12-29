@@ -88,7 +88,7 @@ def test_a_workout_without_a_plan_shows_on_its_day(phone, make_activity):
     html = phone.get("/coach/").get_data(as_text=True)
     today_row = html.split(f'data-day="{today.weekday()}"')[1].split("</section>")[0]
 
-    assert f'href="/activities/{run.id}"' in today_row
+    assert f'href="/activities/{run.id}?from=coach&amp;week=' in today_row
 
 
 # DS-20

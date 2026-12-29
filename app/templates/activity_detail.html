@@ -5,7 +5,7 @@
 {% block page_title %}{% endblock %}
 {% block topbar_left %}
 <div class="breadcrumb">
-  <a href="{{ url_for('main.activity_list') }}">← Activities</a>
+  <a href="{{ came_from.url }}">← {{ came_from.label }}</a>
   <span class="sep">/</span>
   <span class="current">{{ activity.local_start_time.strftime('%b %d, %Y') }}</span>
 </div>
@@ -25,8 +25,8 @@
     <div class="title-block-actions">
       {# DS-12: walk through activities without going back to the list; arrow keys do the same. #}
       <nav class="activity-nav" aria-label="Other activities">
-        {% if newer %}<a class="btn btn-secondary" data-nav="newer" href="{{ url_for('main.activity_detail', activity_id=newer.id) }}" title="Newer activity (left arrow)">← Newer</a>{% else %}<span class="btn btn-secondary is-disabled">← Newer</span>{% endif %}
-        {% if older %}<a class="btn btn-secondary" data-nav="older" href="{{ url_for('main.activity_detail', activity_id=older.id) }}" title="Older activity (right arrow)">Older →</a>{% else %}<span class="btn btn-secondary is-disabled">Older →</span>{% endif %}
+        {% if newer %}<a class="btn btn-secondary" data-nav="newer" href="{{ url_for('main.activity_detail', activity_id=newer.id, **came_from.params) }}" title="Newer activity (left arrow)">← Newer</a>{% else %}<span class="btn btn-secondary is-disabled">← Newer</span>{% endif %}
+        {% if older %}<a class="btn btn-secondary" data-nav="older" href="{{ url_for('main.activity_detail', activity_id=older.id, **came_from.params) }}" title="Older activity (right arrow)">Older →</a>{% else %}<span class="btn btn-secondary is-disabled">Older →</span>{% endif %}
       </nav>
       <span class="btn btn-secondary is-disabled" title="Coming soon">Edit</span>
       <span class="btn btn-secondary is-disabled" title="Coming soon">Export .gpx</span>
@@ -71,7 +71,7 @@
     {% endif %}
   </div>
 
-  <div class="card effort-card">{{ effort_panel(effort) }}</div>
+  <div class="card effort-card">{{ effort_panel(effort, next=url_for('main.activity_detail', activity_id=activity.id, **came_from.params) if came_from.params else None) }}</div>
 
   {% if is_pace_based %}
   <div class="detail-grid">

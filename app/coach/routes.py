@@ -463,7 +463,7 @@ def _attach_day_workouts(db, days, sessions, week_start, units):
             days[index]["workouts"].append(
                 {
                     "label": board.activity_label(_activity_view(activity), units, local_day),
-                    "url": url_for("main.activity_detail", activity_id=activity.id),
+                    "url": url_for("main.activity_detail", activity_id=activity.id, **{"from": "coach", "week": week_start.isoformat()}),
                 }
             )
 
@@ -489,7 +489,7 @@ def _attach_matches(db, sessions, week_start, units):
         if activity is not None:
             session["matched"] = {
                 "label": board.activity_label(_activity_view(activity), units, session["date"]),
-                "url": url_for("main.activity_detail", activity_id=activity.id),
+                "url": url_for("main.activity_detail", activity_id=activity.id, **{"from": "coach", "week": week_start.isoformat()}),
                 "effort": _effort_view(activity),
             }
 
@@ -510,6 +510,29 @@ _THREAD_NOTES = {
     "discarded": "Discarded",
     "stale": "Not applied: the week changed",
 }
+
+
+def _preview_week(proposal):
+    """The week to open to see a waiting preview: the one it was asked from, or the first it changes."""
+    if proposal.before or proposal.after or not proposal.other_weeks:
+        return proposal.week.week_start
+    return date.fromisoformat(min(proposal.other_weeks))
+
+
+# DS-29: the plan button has done its job once sessions the coach added are on
+# this week's board; removing or undoing them all offers it again.
+def _planned_by_coach(db, week_start):
+    added = set()
+    for proposal in db.query(CoachProposal).filter_by(status="accepted"):
+        if proposal.week.week_start == week_start:
+            before = proposal.before or {}
+        else:
+            before = (proposal.other_weeks or {}).get(week_start.isoformat(), {}).get("before", {})
+        added.update(int(key) for key, state in before.items() if state is None)
+    if not added:
+        return False
+    on_board = db.query(CoachSession.id).join(CoachWeek).filter(CoachWeek.week_start == week_start, CoachSession.id.in_(added))
+    return on_board.first() is not None
 
 
 def _ghost_view(state, units):
@@ -558,6 +581,9 @@ def _coach_view(db, week_start, sessions, days, units):
                 "request": p.request,
                 "reply": p.reply,
                 "note": _THREAD_NOTES.get(p.status),
+                # DS-30: a waiting preview opens from the chat, in whichever week it changes.
+                "preview_url": _board_url(_preview_week(p)) if p.status == "pending" else None,
+                "preview_here": p.status == "pending" and _preview_week(p) == week_start,
                 "steps": p.steps or [],
                 # AC-17: option buttons only while the coach is still waiting.
                 "options": p.question["options"] if p.question and p.resume else [],
@@ -805,7 +831,13 @@ def board_page():
     coach = _coach_view(db, week_start, sessions, days, units)
     goal = _goal_view(db, today, units)
     plan_week = None
-    if goal["state"] == "set" and not coach["pending"] and not coach["working"] and _first_changeable_day(week_start, today) < DAYS_PER_WEEK:
+    if (
+        goal["state"] == "set"
+        and not coach["pending"]
+        and not coach["working"]
+        and _first_changeable_day(week_start, today) < DAYS_PER_WEEK
+        and not _planned_by_coach(db, week_start)
+    ):
         started = week_start <= today and today.weekday() > 0
         plan_week = "Plan the rest of this week" if started else "Plan this week"
     if selected:

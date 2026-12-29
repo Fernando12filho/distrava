@@ -3640,6 +3640,11 @@ a.recent-row:hover {
   gap: 6px;
 }
 
+/* display: flex above would win over the hidden attribute. */
+.goal-options[hidden] {
+  display: none;
+}
+
 .goal-option {
   padding: 6px 12px;
   border-radius: 16px;

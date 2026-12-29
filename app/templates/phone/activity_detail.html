@@ -2,7 +2,7 @@
 {% from "_effort.html" import effort_panel %}
 {% block title %}{{ display_title }}{% endblock %}
 {% block phone_head %}
-  <a class="p-back" href="{{ url_for('main.activity_list') }}">‹ Activities</a>
+  <a class="p-back" href="{{ came_from.url }}">‹ {{ came_from.label }}</a>
   <div class="p-eyebrow">{{ activity.local_start_time.strftime('%a · %b') }} {{ activity.local_start_time.day }} · {{ activity.local_start_time.strftime('%H:%M') }}{{ ' · ' ~ activity.source_device if activity.source_device }}</div>
   <h1 class="p-title">{{ category.label if category.category != 'Other' else activity.activity_type }}</h1>
 {% endblock %}
@@ -88,11 +88,11 @@
 {% endif %}
 
 <h2 class="p-section">Effort</h2>
-<section class="p-card p-effort">{{ effort_panel(effort) }}</section>
+<section class="p-card p-effort">{{ effort_panel(effort, next=url_for('main.activity_detail', activity_id=activity.id, **came_from.params) if came_from.params else None) }}</section>
 
 <nav class="p-pager" aria-label="Other activities">
-  {% if newer %}<a class="p-btn" data-nav="newer" href="{{ url_for('main.activity_detail', activity_id=newer.id) }}">‹ Newer</a>{% else %}<span></span>{% endif %}
-  {% if older %}<a class="p-btn" data-nav="older" href="{{ url_for('main.activity_detail', activity_id=older.id) }}">Older ›</a>{% else %}<span></span>{% endif %}
+  {% if newer %}<a class="p-btn" data-nav="newer" href="{{ url_for('main.activity_detail', activity_id=newer.id, **came_from.params) }}">‹ Newer</a>{% else %}<span></span>{% endif %}
+  {% if older %}<a class="p-btn" data-nav="older" href="{{ url_for('main.activity_detail', activity_id=older.id, **came_from.params) }}">Older ›</a>{% else %}<span></span>{% endif %}
 </nav>
 
 </div>

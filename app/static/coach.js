@@ -81,12 +81,16 @@ function swapCoachLayout(html, url, { scrollThread = false } = {}) {
     return;
   }
   const boardScroll = current.querySelector(".coach-board").scrollTop;
+  const oldPanel = current.querySelector(".coach-panel-body");
+  const panelScroll = oldPanel ? oldPanel.scrollTop : 0;
+  // A few pixels of slack: fractional layouts rarely end on a whole pixel.
+  const wasAtEnd = oldPanel && oldPanel.scrollHeight - panelScroll - oldPanel.clientHeight < 8;
   current.replaceWith(fresh);
   fresh.querySelector(".coach-board").scrollTop = boardScroll;
   const panelBody = fresh.querySelector(".coach-panel-body");
   // The next setup question sits at the end of the panel, like a new message.
-  const atEnd = scrollThread || (panelBody && panelBody.querySelector(".goal-setup"));
-  if (atEnd && panelBody) panelBody.scrollTop = panelBody.scrollHeight;
+  const atEnd = scrollThread || wasAtEnd || (panelBody && panelBody.querySelector(".goal-setup"));
+  if (panelBody) panelBody.scrollTop = atEnd ? panelBody.scrollHeight : panelScroll;
   history.replaceState(null, "", url);
   initCoachBoard();
   restoreDraft();
@@ -95,10 +99,11 @@ function swapCoachLayout(html, url, { scrollThread = false } = {}) {
 }
 
 // The question appears in the thread at once, with the coach visibly working,
-// so a slow model never looks like a frozen page.
+// so a slow model never looks like a frozen page. A question is typed, or comes
+// from a button that carries its own message (an answer, or "Plan this week").
 function showPendingMessage(form) {
   const textarea = form.querySelector("textarea");
-  const text = textarea.value.trim();
+  const text = form.elements.message.value.trim();
   const panelBody = document.querySelector(".coach-panel-body");
   let thread = panelBody.querySelector(".coach-thread");
   if (!thread) {
@@ -128,9 +133,14 @@ function showPendingMessage(form) {
   live.textContent = "Coach is thinking…";
   thinking.append(who, plan, steps, live);
   thread.append(question, thinking);
-  textarea.value = "";
-  saveDraft("");
-  growComposer(textarea);
+  if (textarea) {
+    textarea.value = "";
+    saveDraft("");
+    growComposer(textarea);
+  }
+  // Already answered: one question takes one answer.
+  const options = document.querySelector(".ask-options");
+  if (options) options.hidden = true;
   panelBody.scrollTop = panelBody.scrollHeight;
   let answering = false;
 
@@ -172,10 +182,14 @@ function showPendingMessage(form) {
       thinking.remove();
       const note = document.createElement("span");
       note.className = "msg-note";
+      const next = textarea ? "Your message is back in the box." : "Tap it again to retry.";
       note.textContent = busy
-        ? "The coach is still working on your last request. Your message is back in the box."
-        : "Couldn't reach the coach. Nothing changed; your message is back in the box.";
+        ? `The coach is still working on your last request. ${next}`
+        : `Couldn't reach the coach. Nothing changed. ${next}`;
       thread.appendChild(note);
+      if (options) options.hidden = false;
+      panelBody.scrollTop = panelBody.scrollHeight;
+      if (!textarea) return;
       textarea.value = text;
       saveDraft(text);
       growComposer(textarea);
@@ -276,7 +290,7 @@ function initLiveForms() {
     if (form.classList.contains("is-saving")) return;
 
     const body = new FormData(form);
-    const isQuestion = form.classList.contains("composer");
+    const isQuestion = form.matches("[data-ask]");
     const pending = isQuestion ? showPendingMessage(form) : null;
     const button = event.submitter || form.querySelector("button[type=submit]");
     // innerHTML, not text: icon buttons (send, new chat) must come back intact.

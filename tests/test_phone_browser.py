@@ -302,3 +302,113 @@ def test_a_synced_run_draws_its_route(browser, health_server, health):
     page.wait_for_selector("#route-map svg polyline", state="attached", timeout=8000)
     box = page.locator("#route-map svg").bounding_box()
     assert box["height"] >= 180 and box["x"] >= 0 and box["x"] + box["width"] <= IPHONE["width"]
+
+
+# Found testing the coach on the iPhone (#83) ----------------------------------
+
+LONG = "Saturday is free and the run fits there without clashing with anything else you planned. " * 6
+
+
+@pytest.fixture()
+def goal(db_session):
+    # Without a goal the setup question holds the chat at its end and hides the jump.
+    from app.models import CoachGoal
+
+    db_session.add(CoachGoal(summary="Run a half", starts_on=date.today(), ends_on=date.today() + timedelta(days=60), setup_open=False))
+    db_session.commit()
+
+
+def _question(*options):
+    return {"tool_calls": [{"name": "ask_user", "input": {"question": "Which kind of day?", "options": list(options)}}]}
+
+
+def _from_end(page):
+    return page.evaluate("(() => { const e = document.querySelector('.coach-panel-body'); return e.scrollHeight - e.scrollTop - e.clientHeight; })()")
+
+
+def _slowly(fake, seconds=1.5):
+    import time
+
+    answer = fake.complete
+    fake.complete = lambda *a, **k: (time.sleep(seconds), answer(*a, **k))[1]
+
+
+def _asked_in_a_long_chat(browser, server, fake):
+    fake.replies += [{"text": LONG}, {"text": LONG}, _question("Heavy", "Light")]
+    page = _coach(browser, server, "chat")
+    for n, text in enumerate(("one", "two", "three"), 1):
+        page.fill(".composer textarea", text)
+        page.tap(".composer button[type=submit]")
+        page.wait_for_function(f"document.querySelectorAll('.msg.coach:not(.thinking)').length === {n} && !document.querySelector('.is-saving')")
+    page.wait_for_selector(".ask-options")
+    return page
+
+
+def test_tapping_an_answer_shows_it_at_once_and_stays_at_the_newest_message(browser, server, fake, goal):
+    page = _asked_in_a_long_chat(browser, server, fake)
+    fake.replies.append({"text": "Done. " + LONG})
+    _slowly(fake)
+
+    page.locator(".ask-options button").first.tap()
+
+    page.wait_for_selector(".msg.coach.thinking", timeout=1200)
+    assert page.locator(".msg.user").last.inner_text() == "Heavy"
+    assert not page.locator(".ask-options").is_visible()
+    page.wait_for_selector("text=Done.", timeout=6000)
+    page.wait_for_selector(".msg.coach.thinking", state="detached")
+    page.wait_for_timeout(300)
+    assert _from_end(page) <= 2
+
+
+def test_tapping_an_answer_keeps_what_you_were_typing(browser, server, fake, goal):
+    page = _asked_in_a_long_chat(browser, server, fake)
+    fake.replies.append({"text": "Done."})
+    page.fill(".composer textarea", "and also")
+
+    page.locator(".ask-options button").first.tap()
+
+    page.wait_for_selector("text=Done.")
+    page.wait_for_function("!document.querySelector('.is-saving')")
+    assert page.input_value(".composer textarea") == "and also"
+
+
+def test_an_answer_that_fails_can_be_tapped_again(browser, server, fake, goal):
+    page = _asked_in_a_long_chat(browser, server, fake)
+    page.route("**/ask", lambda route: route.abort())
+
+    page.locator(".ask-options button").first.tap()
+
+    page.wait_for_selector("text=Couldn't reach the coach")
+    assert page.locator(".ask-options button").first.is_enabled()
+    assert page.locator(".ask-options button").first.inner_text() == "Heavy"
+    assert page.input_value(".composer textarea") == ""
+
+
+def test_plan_this_week_shows_the_coach_working_in_chat(browser, server, fake, goal):
+    fake.replies.append({"text": "Your week is planned."})
+    _slowly(fake)
+    page = _coach(browser, server, "week")
+
+    page.tap("[data-plan-week] button")
+
+    page.wait_for_selector(".msg.coach.thinking", timeout=1200)
+    assert page.evaluate("document.body.dataset.pane") == "chat"
+    page.wait_for_selector("text=Your week is planned.", timeout=6000)
+
+
+def test_see_preview_opens_the_week_with_the_preview(browser, server, fake, goal, db_session):
+    from app.models import CoachSession
+
+    run = db_session.query(CoachSession).one()
+    fake.replies += [
+        {"tool_calls": [{"name": "set_planned_effort", "input": {"session_id": run.id, "effort": "easy", "reason": "An easy day."}}]},
+        {"text": "Made it easy."},
+    ]
+    page = _coach(browser, server, "chat")
+    page.fill(".composer textarea", "make it easy")
+    page.tap(".composer button[type=submit]")
+
+    page.locator("[data-see-preview]").tap()
+
+    assert page.evaluate("document.body.dataset.pane") == "week"
+    assert page.locator("form[action$='/accept'] button").first.is_visible()
