@@ -21,7 +21,7 @@ MUSCLE_GROUPS = (
 # What can be added to a session of each kind by hand.
 ADDABLE_CATEGORIES = {"gym": ("strength",), "mobility": ("mobility", "stretching")}
 
-EQUIPMENT = ("none", "barbell", "dumbbell", "kettlebell", "cable", "pullup_bar", "band", "mat", "bike")
+EQUIPMENT = ("none", "barbell", "dumbbell", "kettlebell", "cable", "machine", "pullup_bar", "band", "mat", "bike")
 
 # No fixed easy/moderate/hard per exercise: a squat is only hard when the sets
 # were (RULE-LOAD-04), so hardness comes from the logged session, never the catalog.
@@ -68,12 +68,41 @@ CATALOG = [
     _entry("plank", "Plank", "strength", "abs", "none"),
     _entry("dead_bug", "Dead bug", "strength", "abs", "mat"),
     _entry("hanging_knee_raise", "Hanging knee raise", "strength", "abs", "pullup_bar"),
+    _entry("leg_press", "Leg press", "strength", "legs", "machine"),
+    _entry("goblet_squat", "Goblet squat", "strength", "legs", "dumbbell"),
+    _entry("leg_extension", "Leg extension", "strength", "legs", "machine"),
+    _entry("seated_leg_curl", "Seated leg curl", "strength", "legs", "machine"),
+    _entry("lying_leg_curl", "Lying leg curl", "strength", "legs", "machine"),
+    _entry("nordic_curl", "Nordic curl", "strength", "legs", "none"),
+    _entry("glute_bridge", "Glute bridge", "strength", "glutes", "none"),
+    _entry("dumbbell_step_up", "Dumbbell step-up", "strength", "glutes", "dumbbell"),
+    _entry("leg_press_calf_press", "Calf press on the leg press", "strength", "legs", "machine"),
+    _entry("seated_calf_raise", "Seated calf raise", "strength", "legs", "machine"),
+    _entry("machine_chest_press", "Machine chest press", "strength", "chest", "machine"),
+    _entry("close_grip_bench_press", "Close-grip bench press", "strength", "triceps", "barbell"),
+    _entry("overhead_triceps_extension", "Overhead triceps extension", "strength", "triceps", "dumbbell"),
+    _entry("dumbbell_shoulder_press", "Dumbbell shoulder press", "strength", "shoulders", "dumbbell"),
+    _entry("machine_shoulder_press", "Machine shoulder press", "strength", "shoulders", "machine"),
+    _entry("rear_delt_raise", "Bent-over rear raise", "strength", "shoulders", "dumbbell"),
+    _entry("lat_pulldown", "Lat pulldown", "strength", "back", "machine"),
+    _entry("seated_cable_row", "Seated cable row", "strength", "back", "cable"),
+    _entry("back_extension", "Back extension", "strength", "back", "machine"),
+    _entry("cable_curl", "Cable curl", "strength", "biceps", "cable"),
+    _entry("barbell_curl", "Barbell curl", "strength", "biceps", "barbell"),
+    _entry("crunch", "Crunch", "strength", "abs", "mat"),
+    _entry("cable_crunch", "Cable crunch", "strength", "abs", "cable"),
+    _entry("side_plank", "Side plank", "strength", "abs", "mat"),
     _entry("hip_mobility", "Hip mobility flow", "mobility", "none", "mat"),
     _entry("ankle_mobility", "Ankle mobility", "mobility", "none", "none"),
     _entry("thoracic_rotation", "Thoracic rotations", "mobility", "none", "mat"),
     _entry("hamstring_stretch", "Hamstring stretch", "stretching", "none", "band"),
     _entry("hip_flexor_stretch", "Hip flexor stretch", "stretching", "none", "mat"),
     _entry("full_body_stretch", "Full-body stretch", "stretching", "none", "mat"),
+    _entry("leg_swings", "Leg swings", "mobility", "none", "none"),
+    _entry("lunge_twist", "Walking lunge with a twist", "mobility", "none", "none"),
+    _entry("calf_stretch", "Calf stretch at the wall", "stretching", "none", "none"),
+    _entry("figure_four_stretch", "Figure-four stretch", "stretching", "none", "none"),
+    _entry("doorway_chest_stretch", "Doorway chest stretch", "stretching", "none", "none"),
     _entry("box_breathing", "Box breathing", "meditation", "none", "none"),
     _entry("body_scan", "Body scan", "meditation", "none", "mat"),
     _entry("rest_day", "Rest", "rest", "none", "none"),

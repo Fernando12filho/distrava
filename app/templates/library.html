@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_explain.html" import explain %}
+{% block title %}Library{% endblock %}
+{% block topbar_left %}<div class="topbar-title">Library</div>{% endblock %}
+
+{% block content %}
+{# DS-32: names only on the lists; drawings wait on the exercise's own page. #}
+<div class="container lib">
+  <h1 class="page-title">Library</h1>
+  <p class="lib-sub">What trains each muscle, and what to do when a machine is taken.</p>
+  <div class="lib-grid">
+    {% for m in muscles %}
+    <a class="card lib-card" href="{{ url_for('main.library_muscle', key=m.key) }}">
+      <span class="lib-name">{{ m.name }}</span>
+      <span class="lib-meta">{{ m.main|join(' · ') if m.main else 'Several equal choices' }}</span>
+    </a>
+    {% endfor %}
+  </div>
+
+  <h2 class="lib-h2" id="mobility">Mobility and stretching</h2>
+  <p class="lib-sub">{{ mobility.note }}</p>
+  <div class="lib-two">
+    {% for g in mobility_groups %}
+    <section class="card lib-list">
+      <div class="lib-list-head"><b>{{ g.name }}</b><span class="lib-meta">{{ g.help }}</span></div>
+      {% for e in g.exercises %}
+      <a class="lib-row" href="{{ url_for('main.library_exercise', slug=e.slug) }}"><span class="lib-name">{{ e.name }}</span><span class="lib-meta">{{ e.works }}</span></a>
+      {% endfor %}
+    </section>
+    {% endfor %}
+  </div>
+  {% call explain(mobility.sources|join(' · ')) %}<p>Optional: nothing here is added to your week unless you add it. Which exercises are listed is our choice; what stretching does and doesn't do comes from the studies below.</p>{% endcall %}
+</div>
+{% endblock %}

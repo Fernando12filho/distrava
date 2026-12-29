@@ -1,6 +1,6 @@
-# Distrava — Mobility and stretching (draft for review)
+# Distrava — Mobility and stretching
 
-Draft, 29 December 2026 · issue #11 · **not a rule yet, nothing in the app changes**
+Approved 29 December 2026 · issue #11 · the rules live in `training-rules.md`; this is the evidence behind them
 
 Direction from the owner: mobility is a suggestion and a place to find the exercises, never a mandatory part of the plan. The app should also be a place to learn.
 Most studies were read as summaries, not full papers.

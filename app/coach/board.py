@@ -86,15 +86,16 @@ def parse_week_param(raw, today):
     return week_start_for(parsed)
 
 
-def exercise_choices(catalog, categories, activity_type, exclude=()):
-    """Catalog entries that may take a slot, grouped by muscle for a picker."""
+def exercise_choices(catalog, categories, activity_type, exclude=(), good_swaps=()):
+    """Catalog entries that may take a slot, grouped by muscle for a picker. Good swaps lead, in their own order."""
     groups = {}
     fitting = [
         e for e in catalog if e["category"] in categories and e["activity_type"] == activity_type and e["slug"] not in exclude
     ]
-    for entry in sorted(fitting, key=lambda e: e["name"]):
+    best = sorted((e for e in fitting if e["slug"] in good_swaps), key=lambda e: good_swaps.index(e["slug"]))
+    for entry in sorted((e for e in fitting if e not in best), key=lambda e: e["name"]):
         groups.setdefault(entry["muscle_group"] or "none", []).append(entry)
-    return [
+    return ([{"label": "Good swaps", "options": best}] if best else []) + [
         {"label": "Other" if muscle == "none" else muscle.replace("_", " ").capitalize(), "options": groups[muscle]}
         for muscle in sorted(groups)
     ]

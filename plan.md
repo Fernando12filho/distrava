@@ -110,6 +110,7 @@ _The gym side gets the same depth as running._
 | ✅ | Gym page shows only what a session has, with a heart rate chart | 2026-12-28 (DS-27), phone and Mac: no empty distance, pace or elevation boxes; heart rate over the session's minutes when there are steady readings. Most older sessions have too few readings in Apple's export, so they show no chart. From the research in #10 · #79 |
 | ⬜ | Session templates become starting points only — no default split | D3 decided: the coach proposes a 2nd heavy-leg day when your goal calls for it (RULE-WEEK-04), you approve · #22 |
 | ⬜ | Strength progress: hard sets per muscle group over the weeks | merged into the weekly hard-sets row; logged weights are kept for later · #23 |
+| ✅ | Library: exercises by muscle with how-to, drawings and swaps when a machine is taken, plus ten optional mobility exercises; opens from the menu and from an exercise in the Coach week, on desktop and phone (DS-32) | RULE-MOB-01, 04, 05, 06; `research/exercise-catalog.md` · #85, #11 |
 | ⬜ | Mobility, stretching and meditation sessions, with honest claims only | RULE-MOB-01/02/03 · #11 |
 
 ### M4 — Coach & trainer
@@ -215,9 +216,9 @@ Received 2026-10-20: `research/training-rules.md` — 30 rules, from the prompt 
 | ✅ | G. Post-workout check-in — RULE-CHECK-01..02 | M4 step 10 |
 | ⬜ | ACSM 2026 resistance-training update (replaces the 2009 stand) | check before the weekly hard-sets view · #24 |
 | ✅ | Recovery alerts by effort, and how recovered you feel — RULE-REC-05, RULE-CHECK-03 (REC-01, 02 and 04 now cite measured recovery) | 2026-12-29; not built in the app yet · #86 |
-| ✅ | Exercise catalog: each muscle, its main exercise, swaps, level and pictures — `research/exercise-catalog.md` | approved 2026-12-29; not in the app yet · #85 |
+| ✅ | Exercise catalog: each muscle, its main exercise, swaps, level and pictures — `research/exercise-catalog.md` | approved 2026-12-29; in the app as the Library · #85 |
 | ✅ | Running and lifting together: benefits, costs, cautions, pairing and skipped sessions — `research/running-and-lifting.md` | rules approved 2026-12-29: RULE-REC-06, 07, WEEK-06, and PROG-01, 02 updated. The week check now notes a planned run over 10 % longer than your longest in 30 days |
-| ✅ | Mobility and stretching: what helps, how much, a short library — `research/mobility.md` | rules approved 2026-12-29: RULE-MOB-04, 05, 06, and MOB-01 updated; the library comes next · #11 |
+| ✅ | Mobility and stretching: what helps, how much, a short library — `research/mobility.md` | rules approved 2026-12-29: RULE-MOB-04, 05, 06, and MOB-01 updated; the exercises are in the Library · #11 |
 | ⏭ | H. Goals the research doesn't cover yet: monthly half marathons building to monthly marathons or 30 km, rep ranges per exercise, gaining weight (surplus, rate), running + muscle gain together, height/weight as inputs, weigh-in trends; also covers the ACSM 2026 check (#24) | prompt written 2026-10-20, rewritten around your goal 2026-11-10, waiting for you to run it; needed before the coach can plan your example goal (M4) |
 
 ## 6. Decisions needed
@@ -326,6 +327,7 @@ From the research file's open questions. Each is asked when its milestone starts
 | 2026-12-29 | Exercise research (#85): machines and free weights give similar results, so preference decides; squats leave out the hamstrings; levels are our judgement. Draft catalog written for your review. Your muscle map idea is saved for later (#88) |
 | 2026-12-29 | You approved the exercise catalog. Your direction: mobility is a suggestion and a library, never mandatory, and the app should also teach. Drafted the research on running with lifting and on mobility; one study questions our weekly distance note (RULE-PROG-02) |
 | 2026-12-29 | You approved the nine rules and asked to start building. Step 1: the rules are in the research file, a long single run is noted before you do it, and the weekly distance note no longer says "big jump". Step 2 is the exercise and mobility library |
+| 2026-12-29 | Step 2: the Library is in the app, with 24 new strength exercises and 5 new mobility ones. The swap list on the Coach week starts with good swaps. The coach is told mobility is only planned when you ask |
 
 ## 8. Waiting on
 

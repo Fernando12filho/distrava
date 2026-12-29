@@ -19,7 +19,8 @@ def _get_urls(app, activity_id):
     for rule in app.url_map.iter_rules():
         if "GET" not in rule.methods or rule.endpoint == "static":
             continue
-        args = {"activity_id": activity_id} if "activity_id" in rule.arguments else {}
+        known = {"activity_id": activity_id, "key": "chest", "slug": "bench_press"}
+        args = {name: known[name] for name in rule.arguments if name in known}
         assert set(args) == set(rule.arguments), f"smoke test can't fill args for {rule.rule}"
         urls.append(rule.build(args, append_unknown=False)[1])
     return urls

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% import "_library_exercise.html" as lib %}
+{% block title %}{{ exercise.name }}{% endblock %}
+{% block phone_head %}
+{% if origin %}<a class="p-back" href="{{ origin.url }}">‹ {{ origin.label }}</a>
+{% elif muscles %}<a class="p-back" href="{{ url_for('main.library_muscle', key=muscles[0].key) }}">‹ {{ muscles[0].name }}</a>
+{% else %}<a class="p-back" href="{{ url_for('main.library_page') }}">‹ Library</a>{% endif %}
+<h1 class="p-title">{{ exercise.name }}</h1>
+{% endblock %}
+
+{% block content %}
+{{ lib.facts(exercise, level_help, is_mobility) }}
+{% if swaps %}
+<div class="p-label lib-gap">If it's taken</div>
+<div class="p-rows">
+  {% for e in swaps %}
+  <a class="p-row" href="{{ url_for('main.library_exercise', slug=e.slug, **(origin.params if origin else {})) }}">
+    <div class="p-row-main"><div class="p-row-title">{{ e.name }}</div><div class="p-row-sub">{{ e.equipment }} · {{ e.level_label }}</div></div><span class="p-chev" aria-hidden="true">›</span>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+{{ lib.credit(exercise) }}
+{% endblock %}

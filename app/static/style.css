@@ -3699,3 +3699,41 @@ a.recent-row:hover {
   font-size: 12px;
   color: var(--text-secondary);
 }
+
+/* DS-32: the library. Lists are names only; drawings appear on one exercise's page. */
+.lib-sub { color: var(--text-secondary); font-size: 14px; line-height: 1.6; max-width: 640px; margin: 8px 0 20px; }
+.lib-h2 { font: 600 18px var(--font-ui); margin: 32px 0 4px; }
+.lib-h2 + .lib-list, .lib-gap + .p-rows { margin-top: 10px; }
+.lib-gap { margin-top: 24px; }
+.lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.lib-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; align-items: start; }
+.lib-card { display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; color: inherit; text-decoration: none; }
+.lib-card:hover, .lib-row:hover { background: var(--row-hover); }
+.lib-list { overflow: hidden; }
+.lib-list-head { display: flex; flex-direction: column; gap: 2px; padding: 14px 18px; }
+.lib-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 14px 18px; border-top: 1px solid var(--divider); color: inherit; text-decoration: none; }
+.lib-list > .lib-row:first-child { border-top: none; }
+.lib-name { font-weight: 600; font-size: 15px; }
+.lib-meta { font: 12px var(--font-mono); color: var(--text-secondary); }
+.lib-role { font: 11px var(--font-mono); color: var(--accent); margin-left: 6px; }
+.lib-link { color: inherit; text-decoration: underline; text-decoration-color: var(--border-strong-2); text-underline-offset: 3px; }
+.lib-one { max-width: 720px; }
+.lib-pics { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0 8px; padding: 16px; background: #000; border: 1px solid var(--border); border-radius: var(--radius-card); }
+/* The drawings are black on white; inverted they sit on the dark page. */
+.lib-pics img { width: 100%; height: 220px; object-fit: contain; filter: invert(1); }
+.lib-how { font-size: 16px; line-height: 1.6; margin: 16px 0; }
+.lib-note, .lib-credit { color: var(--text-secondary); font-size: 13px; line-height: 1.5; margin: 8px 0; }
+.lib-credit { margin-top: 24px; }
+.lib-facts { margin: 0; }
+.lib-facts > div { display: flex; gap: 16px; padding: 10px 0; border-top: 1px solid var(--divider); font-size: 14px; }
+.lib-facts dt { width: 90px; flex: none; color: var(--text-secondary); }
+.lib-facts dd { margin: 0; }
+.lib-facts small { display: block; color: var(--text-secondary); font-size: 12px; margin-top: 2px; }
+
+/* Beside the open chat the session card is too narrow for four columns. The muscle
+   gives way: it's on the exercise's library page, while Remove has no other place. */
+.session-detail { container-type: inline-size; }
+@container (max-width: 660px) {
+  .exercise-header-row, .exercise-row { grid-template-columns: minmax(120px, 1fr) 190px 190px; }
+  .exercise-header-row > :nth-child(3), .exercise-row > .exercise-muscle { display: none; }
+}

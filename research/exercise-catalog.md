@@ -1,6 +1,6 @@
-# Distrava — Exercise catalog (draft for review)
+# Distrava — Exercise catalog
 
-Draft, 29 December 2026 · issue #85 · **not in the app and not a rule yet**
+Approved 29 December 2026 · issue #85 · in the app as the Library (`app/library.py`); not a training rule. The "in the app" marks below are from before the Library
 
 One place to see each muscle, its main exercise and what to do instead when the machine or space is taken.
 
