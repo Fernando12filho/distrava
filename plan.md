@@ -189,7 +189,7 @@ _Distrava runs on your iPhone from the same Python code, with phone-made screens
 | No hard legs (legs, glutes, full body) in the 24 h before a hard run | coach week check | [R] RULE-REC-04 + D4 (expert opinion, low confidence) |
 | Sessions have a day but no time: the day before counts as within 24 h | coach week check | [A] needed to apply the hour rules to day-only sessions |
 | A skipped session is dropped; it may move only to a free later day that breaks no spacing rule | coach week check | [R] RULE-PROG-01 — a design choice, no study (said on screen) |
-| This week's running distance (imported so far + planned to come) vs the mean of the last 2 weeks: noted above +20 %, "big jump" above +30 %; no 10 % cap | coach week check | [R] RULE-PROG-02 (weak–moderate; Buist 2008 found the 10 % rule changed nothing) |
+| This week's running distance (imported so far + planned to come) vs the mean of the last 2 weeks: noted above +20 %; no 10 % cap. A planned run over 10 % longer than the longest of the last 30 days is noted too | coach week check | [R] RULE-PROG-02 (weak–moderate; Buist 2008 found the 10 % rule changed nothing) |
 | After 10+ days without a workout, offer easing the rest of the week to 60 / 70 / 80 / 90 % of planned volume (run distance, ride time, gym sets; never reps); undo restores it | coach week check | [R] RULE-PROG-04 + D7 (you choose; thresholds are judgement calls) |
 | More hard runs than max(1, 20 % of the week's runs) gets a note | coach week check | [R] RULE-WEEK-01 (counted by session for now; D2 decided by time — the Week check moves to time share with 8b) |
 | The coach's training advice comes only from `search_rules` over the research file; it names the rule id, can't cite one it didn't look up, and says "not covered" when the file has nothing | coach agent | [R] the research file itself (AC-18) — no web search, no general knowledge |
@@ -216,8 +216,8 @@ Received 2026-10-20: `research/training-rules.md` — 30 rules, from the prompt 
 | ⬜ | ACSM 2026 resistance-training update (replaces the 2009 stand) | check before the weekly hard-sets view · #24 |
 | ✅ | Recovery alerts by effort, and how recovered you feel — RULE-REC-05, RULE-CHECK-03 (REC-01, 02 and 04 now cite measured recovery) | 2026-12-29; not built in the app yet · #86 |
 | ✅ | Exercise catalog: each muscle, its main exercise, swaps, level and pictures — `research/exercise-catalog.md` | approved 2026-12-29; not in the app yet · #85 |
-| ⏭ | Running and lifting together: benefits, costs, cautions, pairing and skipped sessions — `research/running-and-lifting.md` | drafted 2026-12-29, waiting for your review of 5 proposed rules |
-| ⏭ | Mobility and stretching: what helps, how much, a short library — `research/mobility.md` | drafted 2026-12-29, waiting for your review of 4 proposed rules · #11 |
+| ✅ | Running and lifting together: benefits, costs, cautions, pairing and skipped sessions — `research/running-and-lifting.md` | rules approved 2026-12-29: RULE-REC-06, 07, WEEK-06, and PROG-01, 02 updated. The week check now notes a planned run over 10 % longer than your longest in 30 days |
+| ✅ | Mobility and stretching: what helps, how much, a short library — `research/mobility.md` | rules approved 2026-12-29: RULE-MOB-04, 05, 06, and MOB-01 updated; the library comes next · #11 |
 | ⏭ | H. Goals the research doesn't cover yet: monthly half marathons building to monthly marathons or 30 km, rep ranges per exercise, gaining weight (surplus, rate), running + muscle gain together, height/weight as inputs, weigh-in trends; also covers the ACSM 2026 check (#24) | prompt written 2026-10-20, rewritten around your goal 2026-11-10, waiting for you to run it; needed before the coach can plan your example goal (M4) |
 
 ## 6. Decisions needed
@@ -325,6 +325,7 @@ From the research file's open questions. Each is asked when its milestone starts
 | 2026-12-29 | You approved recovery alerts as rules once checked: citations confirmed, two more studies added, so "to failure" is 72 h with a range up to 96 h (#86). Your direction: the app tracks, organizes, gives ideas and insights, and alerts when a muscle may need recovery; a skipped session is normal |
 | 2026-12-29 | Exercise research (#85): machines and free weights give similar results, so preference decides; squats leave out the hamstrings; levels are our judgement. Draft catalog written for your review. Your muscle map idea is saved for later (#88) |
 | 2026-12-29 | You approved the exercise catalog. Your direction: mobility is a suggestion and a library, never mandatory, and the app should also teach. Drafted the research on running with lifting and on mobility; one study questions our weekly distance note (RULE-PROG-02) |
+| 2026-12-29 | You approved the nine rules and asked to start building. Step 1: the rules are in the research file, a long single run is noted before you do it, and the weekly distance note no longer says "big jump". Step 2 is the exercise and mobility library |
 
 ## 8. Waiting on
 

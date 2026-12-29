@@ -93,6 +93,11 @@ DISTANCE_INCREASE_NOTE_PCT = 20  # range 20–30
 DISTANCE_INCREASE_BIG_PCT = 30  # range 30–40
 DISTANCE_BASELINE_WEEKS = 2  # range 2–4
 
+# RULE-PROG-02: a single run against the longest of the last 30 days. In 5,205
+# runners this, not the weekly change, went with more injuries (2025 cohort).
+LONG_RUN_JUMP_PCT = 10  # range 10–30
+LONG_RUN_WINDOW_DAYS = 30
+
 # RULE-PROG-04 + decision D7: after a break this long the coach offers easing
 # into the week, and you pick how much. Both are judgement calls in the research.
 RETURN_BREAK_MIN_DAYS = 10  # range 10–21
