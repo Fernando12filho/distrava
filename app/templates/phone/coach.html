@@ -99,8 +99,8 @@
         {% if prog.distance and prog.distance.level %}
         <div class="week-check-item"><span class="week-check-text">More running than usual: {{ prog.distance.this_week }} this week, {{ prog.distance.pct }}% above your last {{ prog.baseline_weeks }} weeks' average of {{ prog.distance.baseline }}.</span><span class="week-check-meta">RULE-PROG-02</span></div>
         {% endif %}
-        {% if prog.balance and prog.balance.note %}
-        <div class="week-check-item"><span class="week-check-text">{{ prog.balance.hard }} of {{ prog.balance.runs }} runs are hard; the research suggests about {{ prog.balance.suggested_hard }}, with the rest easy.</span><span class="week-check-meta">RULE-WEEK-01</span></div>
+        {% if prog.balance %}
+        <div class="week-check-item"><span class="week-check-text">{{ prog.balance.hard_pct }}% of this week's running time is hard{% if prog.balance.note %}; the research suggests about {{ prog.balance.target_pct }}%, with{% else %},{% endif %} the rest easy.{% if prog.balance.counted < prog.balance.runs %} Counted from {{ prog.balance.counted }} of {{ prog.balance.runs }} runs.{% endif %}</span><span class="week-check-meta">RULE-WEEK-01</span></div>
         {% endif %}
         {% for c in week_check.conflicts %}
         <div class="week-check-item"><span class="week-check-text">{{ c.text }}</span><span class="week-check-meta">{{ c.sessions|join(' · ') }} · {{ c.rule }}</span></div>

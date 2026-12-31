@@ -81,9 +81,9 @@ MIN_HOURS_SAME_MUSCLE_HARD = 48  # range 48–72, weak–moderate evidence
 # RULE-REC-04 + decision D4: no hard legs in the 24 h before a hard run.
 MIN_HOURS_HARD_LEGS_BEFORE_HARD_RUN = 24  # range 24–48, weak evidence
 
-# RULE-WEEK-01: most running easy. By session count (planned runs have no
-# heart-rate time yet), so a note appears only when more runs are hard than
-# the larger of these two allow.
+# RULE-WEEK-01: most running easy, as a share of running time (decision D2: at 3
+# runs a week a count can't express 80/20). The rule plans 1 hard run whatever
+# its share, so a note needs more than that many.
 EASY_SHARE_TARGET = 0.80  # range 0.70–0.90
 HARD_RUNS_PER_WEEK = 1  # range 1–2 at 3–4 runs/wk
 
@@ -92,6 +92,10 @@ HARD_RUNS_PER_WEEK = 1  # range 1–2 at 3–4 runs/wk
 DISTANCE_INCREASE_NOTE_PCT = 20  # range 20–30
 DISTANCE_INCREASE_BIG_PCT = 30  # range 30–40
 DISTANCE_BASELINE_WEEKS = 2  # range 2–4
+
+# Not advice: where a new running day starts, and the pace that turns a planned
+# distance into minutes. The middle run of these weeks (a choice of ours, [Y]).
+USUAL_RUN_WEEKS = 4
 
 # RULE-PROG-02: a single run against the longest of the last 30 days. In 5,205
 # runners this, not the weekly change, went with more injuries (2025 cohort).

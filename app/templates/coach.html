@@ -162,9 +162,9 @@
           <span class="week-check-meta">RULE-PROG-02</span>
         </div>
         {% endif %}
-        {% if prog.balance and prog.balance.note %}
+        {% if prog.balance %}
         <div class="week-check-item">
-          <span class="week-check-text">{{ prog.balance.hard }} of {{ prog.balance.runs }} runs are hard; the research suggests about {{ prog.balance.suggested_hard }}, with the rest easy.</span>
+          <span class="week-check-text">{{ prog.balance.hard_pct }}% of this week's running time is hard{% if prog.balance.note %}; the research suggests about {{ prog.balance.target_pct }}%, with{% else %},{% endif %} the rest easy.{% if prog.balance.counted < prog.balance.runs %} Counted from {{ prog.balance.counted }} of {{ prog.balance.runs }} runs.{% endif %}</span>
           <span class="week-check-meta">RULE-WEEK-01</span>
         </div>
         {% endif %}
@@ -193,7 +193,7 @@
         <p>A skipped session is dropped rather than made up, and can move only to a free later day that breaks none of these rules (RULE-PROG-01). That is a design choice, not a research finding: no study has compared the options.</p>
         <p>This week's running distance (imported runs so far plus planned runs to come) is compared with your last {{ prog.baseline_weeks }} weeks: more injuries were seen when weekly distance rose by more than 20–30 %, though no safe line is proven, and a strict 10 % rule made no difference in a trial. The newest and largest study found no link with weekly changes, but more injuries when a single run was over 10 % longer than the longest of the last 30 days, so a run like that is noted before you do it (RULE-PROG-02).</p>
         <p>After a break you can ease into the rest of the week; how much is your call, since the research gives a range (60–90 %) rather than one number (RULE-PROG-04). Undo puts every changed session back.</p>
-        <p>Most runs are best kept easy: at 3–4 runs a week about one hard run (RULE-WEEK-01). Counted by sessions here, since planned runs have no heart-rate time yet.</p>
+        <p>Most runs are best kept easy: at 3–4 runs a week about one hard run (RULE-WEEK-01). The share is of running time: a run counts whole, as hard or easy, and a planned run takes your usual pace of the last 4 weeks. One hard run a week is never too many.</p>
         {% endcall %}
       </div>
     </div>

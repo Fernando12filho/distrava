@@ -6,6 +6,8 @@ import pytest
 from app.coach import routes as coach_routes
 from app.models import CoachSession, CoachSessionItem, UserSettings
 
+pytestmark = pytest.mark.usefixtures("runs_8_km")
+
 
 class FrozenWednesday(date):
     @classmethod

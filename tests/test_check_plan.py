@@ -37,7 +37,7 @@ def _run(fake, week=None, rebalancer_sessions=(), distance=None):
     def complete(system, messages, tools):
         return fake.complete("coach", system=system, messages=messages, tools=tools)
 
-    context = {"week_start": WEEK_START, "today": TODAY, "units": "metric", "profile": {}, "week_check": []}
+    context = {"week_start": WEEK_START, "today": TODAY, "units": "metric", "profile": {}, "week_check": [], "seconds_per_meter": 0.36}
     if distance:
         context["distance"] = distance
     return agent.propose(
@@ -81,8 +81,10 @@ def test_check_plan_counts_hard_runs_in_the_draft():
 
     _run(fake, week=week, rebalancer_sessions=rb)
 
-    # RULE-WEEK-01: both runs hard against a suggested 1.
-    assert _checked(fake, 1)["hard_runs"] == {"runs": 2, "hard": 2, "suggested_hard": 1, "note": True}
+    # RULE-WEEK-01: both 8 km runs hard, at the user's usual 6 min/km.
+    assert _checked(fake, 1)["hard_runs"] == {
+        "runs": 2, "counted": 2, "hard": 2, "minutes": 96, "hard_minutes": 96, "hard_pct": 100, "target_pct": 20, "note": True,
+    }
 
 
 def test_check_plan_compares_the_drafts_running_distance_with_recent_weeks():

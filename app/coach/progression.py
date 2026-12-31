@@ -2,11 +2,13 @@
 
 Distance jumps (RULE-PROG-02), easing back in after a break (RULE-PROG-04 with
 decision D7: you choose, the app only offers), and the easy/hard balance of the
-week's runs (RULE-WEEK-01).
+week's running time (RULE-WEEK-01).
 """
 
 from math import floor
+from statistics import median
 
+from app.coach.rebalancer import effort
 from app.training_rules import (
     DISTANCE_INCREASE_BIG_PCT,
     DISTANCE_INCREASE_NOTE_PCT,
@@ -68,12 +70,62 @@ def scale_item(item, factor):
     return {}
 
 
-# RULE-WEEK-01: hard_flags holds True / False / None (unknown) per run.
-def run_balance(hard_flags):
-    known = [flag for flag in hard_flags if flag is not None]
-    if not known:
+def usual_run(runs):
+    """The middle distance and pace of recent runs, (meters, seconds) each; None
+    without any. The middle, so one long run doesn't stretch an ordinary day."""
+    runs = [(meters, seconds) for meters, seconds in runs if meters and seconds]
+    if not runs:
         return None
-    hard = sum(known)
-    # round() first: 5 × 0.2 is 1.0000000000000002 in floating point.
-    suggested = max(HARD_RUNS_PER_WEEK, floor(round(len(known) * (1 - EASY_SHARE_TARGET), 6)))
-    return {"runs": len(known), "hard": hard, "suggested_hard": suggested, "note": hard > suggested}
+    return {
+        "distance_meters": max(_HALF_KM, round(median(m for m, _ in runs) / _HALF_KM) * _HALF_KM),
+        "seconds_per_meter": median(s / m for m, s in runs),
+    }
+
+
+_HALF_KM = 500.0
+
+
+def planned_minutes(items, seconds_per_meter):
+    """How long a planned run takes: its own time, or its distance at your usual pace."""
+    seconds = sum(i["duration_seconds"] or 0 for i in items)
+    meters = sum(i["distance_meters"] or 0.0 for i in items if not i["duration_seconds"])
+    if meters and not seconds_per_meter:
+        return None
+    return (seconds + meters * (seconds_per_meter or 0)) / 60 or None
+
+
+# RULE-WEEK-01, decision D2. A run counts whole, as hard or easy: a hard
+# session's warm-up belongs to it, and a planned run has no heart rate yet.
+def run_balance(runs):
+    """runs: [{"hard": True / False / None (unknown), "minutes": number or None}]"""
+    counted = [r for r in runs if r["hard"] is not None and r["minutes"]]
+    if not counted:
+        return None
+    hard = [r["minutes"] for r in counted if r["hard"]]
+    total, hard_total = sum(r["minutes"] for r in counted), sum(hard)
+    pct, target = round(hard_total / total * 100, 2), round((1 - EASY_SHARE_TARGET) * 100)
+    return {
+        "runs": len(runs),
+        "counted": len(counted),
+        "hard": len(hard),
+        "minutes": round(total, 2),
+        "hard_minutes": round(hard_total, 2),
+        "hard_pct": pct,
+        "target_pct": target,
+        "note": len(hard) > HARD_RUNS_PER_WEEK and pct > target,
+    }
+
+
+def week_balance(sessions, items_by_session, seconds_per_meter):
+    """The same split for the board and for the coach's draft (#64). `sessions` are the
+    rebalancer's; a done run brings its own minutes, a planned one its items."""
+    return run_balance(
+        [
+            {
+                "hard": effort(s)["hard"],
+                "minutes": s.get("minutes") or planned_minutes(items_by_session.get(s["id"], ()), seconds_per_meter),
+            }
+            for s in sessions
+            if s["kind"] == "run" and s["day_index"] >= 0 and s["status"] != "skipped"
+        ]
+    )

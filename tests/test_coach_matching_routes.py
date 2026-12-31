@@ -5,6 +5,8 @@ import pytest
 from app.coach import routes as coach_routes
 from app.models import Activity, CoachSession
 
+pytestmark = pytest.mark.usefixtures("runs_8_km")
+
 WEDNESDAY = date(2026, 10, 21)
 
 
