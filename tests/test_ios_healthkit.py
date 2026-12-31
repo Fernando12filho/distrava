@@ -38,6 +38,9 @@ class FakeAdapter:
     def request_status(self):
         return self.request_status_value
 
+    def earliest_shared(self):
+        return START
+
     def request_authorization(self):
         self.asked += 1
         self.request_status_value = healthkit.UNNECESSARY
@@ -164,3 +167,7 @@ def test_a_healthkit_error_reaches_the_sync_as_an_error():
 
     with pytest.raises(healthkit.HealthKitError, match="Authorization not determined"):
         healthkit.IOSHealthKit(adapter).workouts_since(None, 25)
+
+
+def test_the_bridge_says_since_when_history_is_shared():
+    assert healthkit.IOSHealthKit(FakeAdapter()).history_limit() == START

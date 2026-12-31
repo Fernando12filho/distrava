@@ -33,6 +33,8 @@ class FakeHealthKit:
         # GPS points by workout: Apple Health can save them after the workout itself.
         self.routes = {}
         self.routes_asked = []
+        # iOS 27: only data since this moment is shared (epoch seconds; None: everything).
+        self.shared_since = None
 
     # Authorization -------------------------------------------------------
     def needs_authorization(self):
@@ -40,6 +42,9 @@ class FakeHealthKit:
 
     def request_authorization(self):
         self.authorized = True
+
+    def history_limit(self):
+        return self.shared_since
 
     # Workouts --------------------------------------------------------------
     def workouts_since(self, anchor, limit=None):
@@ -49,7 +54,9 @@ class FakeHealthKit:
         self.limits_asked.append(limit)
         seen = int(anchor.decode()) if anchor else 0
         upto = len(self.workouts) if limit is None else min(len(self.workouts), seen + limit)
-        return [self._summary(i, self.workouts[i]) for i in range(seen, upto)], str(upto).encode()
+        found = [self._summary(i, self.workouts[i]) for i in range(seen, upto)]
+        # Like the phone: what isn't shared is left out without a word, and the anchor still moves past it.
+        return [s for s in found if self.shared_since is None or s["end"] >= self.shared_since], str(upto).encode()
 
     def _summary(self, index, w):
         start = _epoch(w.start, w.offset_hours)

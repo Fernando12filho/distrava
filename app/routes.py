@@ -649,6 +649,8 @@ def _health_view(sync):
         "running": status["running"],
         "last_sync_at": last.strftime("%Y-%m-%dT%H:%M:%SZ") if last else None,
         "last_added": status["last_added"],
+        # DS-35: set only when Apple Health holds older workouts back.
+        "history_since": f"{datetime.fromtimestamp(status['history_from']):%b %d, %Y}" if status["history_from"] else None,
         "workouts": status["workouts"],
         "last_error": status["last_error"],
         "last_error_detail": status["last_error_detail"],

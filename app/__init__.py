@@ -20,7 +20,7 @@ _SCHEMA_UPGRADES = {
     "coach_profile": ["avoid", "usual_run_meters"],
     "coach_proposals": ["other_weeks", "conversation_id", "steps", "question", "resume", "notes"],
     "coach_notes": ["starts_on", "ends_on"],
-    "health_sync_state": ["last_error_detail", "sync_started_at"],
+    "health_sync_state": ["last_error_detail", "sync_started_at", "history_from"],
 }
 
 

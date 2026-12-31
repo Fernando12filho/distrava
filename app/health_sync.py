@@ -8,7 +8,8 @@ code an export import uses, so a workout reads the same whichever way it came.
 The bridge's side of the contract:
   needs_authorization() -> bool
   request_authorization()                      blocks until you answer
-  workouts_since(anchor) -> (summaries, next anchor)
+  history_limit() -> seconds | None             since when data is shared; None: everything
+  workouts_since(anchor, limit) -> (summaries, next anchor)
   workout_samples(summary) -> {"hr": [(t, bpm)], "distance": [(t, m, device)],
                                "route": [(t, lat, lon, elevation | None)]}
   workouts_between(start, end) -> summaries
@@ -41,6 +42,10 @@ BACKGROUND_SECONDS = 20
 # closed the app on the phone; a batch at a time keeps memory small, and each
 # finished batch is kept even if the app is closed partway.
 BATCH = 25
+
+# A batch can come back empty while more workouts follow, when the phone leaves out
+# ones you don't share. A few in a row with nothing means the end.
+EMPTY_BATCHES = 5
 
 # The watch can save a route after the workout itself (#81), so each sync looks
 # again at recent workouts without one. Past a week it was indoors or untracked.
@@ -228,7 +233,11 @@ class HealthSync:
         # A watch started without permission was dropped by iOS, so it starts again.
         if self.source.needs_authorization():
             self._watching = False
-        self.source.request_authorization()
+        try:
+            self.source.request_authorization()
+        except Exception as error:  # noqa: BLE001 — "Don't Allow" is an answer: the card simply stays
+            print(f"Apple Health permission: {error!r}", file=sys.stderr)
+            return False
         self._begin_watching()
         return self.start(force=True)
 
@@ -313,7 +322,10 @@ class HealthSync:
             try:
                 if permission_error:
                     raise permission_error
+                self._check_history(db, state)
+                empty = 0
                 while True:
+                    asked_from = state.anchor
                     summaries, next_anchor = self.source.workouts_since(state.anchor, BATCH)
                     for summary in sorted(summaries, key=lambda s: s["start"]):
                         w = _workout(summary)
@@ -328,7 +340,8 @@ class HealthSync:
                     # Kept after every batch: a sync cut off later starts from here.
                     state.anchor = next_anchor
                     db.commit()
-                    if len(summaries) < BATCH:
+                    empty = 0 if summaries else empty + 1
+                    if empty and (next_anchor == asked_from or empty >= EMPTY_BATCHES):
                         break
                 self._late_routes(db, newest_id)
                 parser.record_resting_hr(
@@ -357,6 +370,21 @@ class HealthSync:
             return result
         finally:
             db.close()
+
+    def _check_history(self, db, state):
+        """Reads from the start again once more history is shared than before (iOS 27).
+
+        A saved anchor never brings workouts that were hidden when it was made.
+        The ones already here are skipped."""
+        try:
+            shared_from = self.source.history_limit() or 0
+        except Exception as error:  # noqa: BLE001 — not knowing it is no reason not to sync
+            print(f"Apple Health history: {error!r}", file=sys.stderr)
+            return
+        if state.history_from is None or shared_from < state.history_from:
+            state.anchor = None
+        state.history_from = shared_from
+        db.commit()
 
     def _late_routes(self, db, newest_id):
         """Fills in routes Apple Health saved after the workout was synced.
@@ -424,6 +452,7 @@ class HealthSync:
                 "needs_authorization": self._needs_authorization(state),
                 "last_sync_at": state.last_sync_at if state else None,
                 "last_added": state.last_added if state else None,
+                "history_from": state.history_from if state else None,
                 "last_error": state.last_error if state else None,
                 "last_error_detail": state.last_error_detail if state else None,
                 # Started and never finished, and not running now: the phone closed the app mid-sync.

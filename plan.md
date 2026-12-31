@@ -335,6 +335,7 @@ From the research file's open questions. Each is asked when its milestone starts
 | 2026-12-31 | #63 built, the last open part of #29: tell the coach about a trip, your equipment or little time, with dates. It is saved when you accept, shows on those weeks only, and you can remove it (DS-33) |
 | 2026-12-31 | #30 built: import a trainer's PDF as a previewed week. New dependency pypdf (pure Python, so it also runs on the phone). Tested with made-up plans and the fake provider, not yet with a real plan or a real AI call |
 | 2026-12-31 | iPhone icon and launch picture: your drawing (`mobile/icons/distrava.svg`), cropped to a square. A new icon or library needs one `briefcase update iOS -r --update-resources` before the release |
+| 2026-12-31 | You saw only recent workouts on the phone. Likely cause: iOS 27 asks each app's owner to share the past 30 days or everything, and leaves the rest out without an error; an old sync position never brings it later. The app now notices the limit, says where to change it (DS-35), and reads from the start once you share more. The next sync after this update also reads everything once more. To check on your iPhone |
 
 ## 8. Waiting on
 
