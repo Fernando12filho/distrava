@@ -14,6 +14,8 @@ TASKS = {
     # Steps 7-8a: reading a request, working the week in steps, proposing a draft.
     # The caps bound one request (AC-14); a step is one round trip to the model.
     "coach": {"model": "claude-opus-5-5", "max_tokens": 16000, "effort": "medium", "max_steps": 8, "max_cost_usd": 0.25},
+    # Step 9: a whole plan is longer to read and write than one request, so it gets twice the room.
+    "plan_import": {"model": "claude-opus-5-5", "max_tokens": 16000, "effort": "medium", "max_steps": 12, "max_cost_usd": 0.50},
 }
 
 # A declined request is re-run on another model inside the same call, chosen

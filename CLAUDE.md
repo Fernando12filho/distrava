@@ -16,7 +16,7 @@ Read it before starting work.
 
 ## Stack (locked — do not substitute)
 Flask, SQLAlchemy + SQLite, Jinja2 server templates (no frontend build step),
-Chart.js served from `/static`, PyWebView, defusedxml, pytest.
+Chart.js served from `/static`, PyWebView, defusedxml, pypdf, pytest.
 Phones (M5): the same `app/` packaged with Briefcase (`pyproject.toml`); the
 shell in `mobile/distrava` uses Toga only to start Flask and show a web view.
 `app/` never imports Toga or Briefcase. Phone screens get their own templates

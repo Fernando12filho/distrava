@@ -275,3 +275,7 @@ body:not([data-pane="chat"]) .p-pane-chat { display: none; }
 @keyframes p-spin { to { transform: rotate(360deg); } }
 
 .p-goal + .situation-note { margin-top: 10px; }
+
+/* DS-34 */
+.composer-file:has(+ .p-composer-foot) { padding: 0 16px 6px; }
+.p-composer-foot .composer-attach { width: 36px; height: 36px; margin: -3px -4px -3px -8px; }

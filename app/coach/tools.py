@@ -253,7 +253,7 @@ def _new_id(ids, floor=0):
     return min([0, floor, *ids]) - 1
 
 
-def _new_item(raw, kind, catalog, item_id, position):
+def _new_item(raw, kind, catalog, item_id, position, empty_runs=False):
     entry = catalog.get(raw["exercise"])
     if entry is None:
         raise ToolError(f"{raw['exercise']} is not in the catalog.")
@@ -261,6 +261,9 @@ def _new_item(raw, kind, catalog, item_id, position):
         raise ToolError(f"{entry['name']} doesn't fit a {kind} session.")
     item = {"id": item_id, "position": position, "exercise": raw["exercise"], **{f: raw[f] for f in VOLUME_FIELDS}}
     shape = volume.item_shape(item)
+    # An imported interval run has no volume the app can hold; the user fills in its distance (#30).
+    if shape == "none" and empty_runs and entry["activity_type"] == "Run":
+        return item
     fields = _SHAPE_FIELDS.get(shape)
     if fields is None:
         raise ToolError(f"{entry['name']} needs a volume.")
@@ -297,7 +300,7 @@ def _add(week, args, catalog):
     item_ids = [i["id"] for s in week["sessions"] for i in s["items"]]
     items = []
     for position, raw in enumerate(raw_items):
-        items.append(_new_item(raw, kind, catalog, _new_id(item_ids + [i["id"] for i in items], week.get("new_item_id_floor", 0)), position))
+        items.append(_new_item(raw, kind, catalog, _new_id(item_ids + [i["id"] for i in items], week.get("new_item_id_floor", 0)), position, week.get("empty_runs", False)))
     week["sessions"].append(
         {
             "id": _new_id([s["id"] for s in week["sessions"]], week.get("new_id_floor", 0)),
@@ -472,16 +475,23 @@ _NUMBER = re.compile(r"\d+(?:\.\d+)?")
 # converts, so the coach can use the user's number without computing it.
 METERS_PER_MILE = 1609.344
 _UNITS = [
-    (re.compile(r"(\d+(?:\.\d+)?)\s*(?:km|k|kilomet(?:er|re)s?)\b", re.IGNORECASE), 1000),
+    (re.compile(r"(\d+(?:\.\d+)?)\s*(?:km|k|kilomet(?:er|re)s?|quil[oô]metros?)\b", re.IGNORECASE), 1000),
     (re.compile(r"(\d+(?:\.\d+)?)\s*(?:mi|miles?)\b", re.IGNORECASE), METERS_PER_MILE),
-    (re.compile(r"(\d+(?:\.\d+)?)\s*(?:h|hrs?|hours?)\b", re.IGNORECASE), 3600),
-    (re.compile(r"(\d+(?:\.\d+)?)\s*(?:min|mins|minutes?)\b", re.IGNORECASE), 60),
+    (re.compile(r"(\d+(?:\.\d+)?)\s*(?:h|hrs?|hours?|horas?)\b", re.IGNORECASE), 3600),
+    # 20' is how many plans write 20 minutes.
+    (re.compile(r"(\d+(?:\.\d+)?)\s*(?:(?:min|mins|minutes?|minutos?)\b|['′’](?!['′’]))", re.IGNORECASE), 60),
 ]
+_HOURS_MINUTES = re.compile(r"\b(\d+)\s*h\s*(\d{1,2})(?!\d)", re.IGNORECASE)
+_MINUTES_SECONDS = re.compile(r"\b(\d+):(\d{2})\b")
+_DECIMAL_COMMA = re.compile(r"(?<=\d),(?=\d{1,2}(?!\d))")
 
 
 def unit_conversions(text):
     """Every number the text gives with a unit, in the unit sessions store it in."""
-    return " ".join(str(round(float(n) * factor, 2)) for pattern, factor in _UNITS for n in pattern.findall(text))
+    text = _DECIMAL_COMMA.sub(".", text)
+    single = [float(n) * factor for pattern, factor in _UNITS for n in pattern.findall(text)]
+    paired = [int(a) * big + int(b) * small for pattern, big, small in ((_HOURS_MINUTES, 3600, 60), (_MINUTES_SECONDS, 60, 1)) for a, b in pattern.findall(text)]
+    return " ".join(str(round(n, 2)) for n in single + paired)
 
 
 def _numbers(text):
