@@ -28,6 +28,8 @@ requires = [
 ]
 
 [tool.briefcase.app.distrava.iOS]
+# distrava-<size>.png for each size; mobile/icons/distrava.svg is the drawing they come from.
+icon = "mobile/icons/distrava"
 requires = ["toga-iOS~=0.5.0"]
 
 # M5 #53: the sentence iOS shows when Distrava asks to read Apple Health. App
