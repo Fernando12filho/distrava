@@ -231,3 +231,25 @@ def test_ios_is_told_even_when_the_app_fails_to_start_a_sync(kit, monkeypatch):
         raise RuntimeError("no")
 
     assert _wake(kit, monkeypatch, changed) == [True]
+
+
+# How far back (iOS 27) ---------------------------------------------------------------
+
+
+def test_the_latest_start_among_the_types_counts(kit):
+    dates = ObjCClass("NSMutableDictionary").dictionary()
+    dates.setObject_forKey_(_date(START), kit.workout_type)
+    dates.setObject_forKey_(_date(START + 60), kit.types["hr"])
+
+    assert kit._latest_date(dates.ptr) == START + 60
+
+
+def test_no_dates_means_everything_is_shared(kit):
+    assert kit._latest_date(ObjCClass("NSMutableDictionary").dictionary().ptr) is None
+    assert kit._latest_date(None) is None
+
+
+def test_an_ios_without_the_question_shares_everything(kit):
+    if kit.store.respondsToSelector_(objc.SEL("getEarliestAuthorizedSampleDateForTypes:completion:")):
+        pytest.skip("this system has the question")
+    assert kit.earliest_shared() is None

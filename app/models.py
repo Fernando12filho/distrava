@@ -140,6 +140,9 @@ class HealthSyncState(Base):
     anchor = Column(LargeBinary, nullable=True)
     last_sync_at = Column(DateTime, nullable=True)
     last_added = Column(Integer, nullable=True)
+    # Since when Apple Health shares data with the app, as seconds since 1970.
+    # 0: everything. Null: never asked, as in a database from before iOS 27.
+    history_from = Column(Float, nullable=True)
     last_error = Column(Text, nullable=True)
     # The traceback behind last_error: on a phone it is the only place to read it.
     last_error_detail = Column(Text, nullable=True)

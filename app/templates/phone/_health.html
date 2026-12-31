@@ -6,6 +6,7 @@
   <div class="p-label">Apple Health</div>
   <p class="p-health-lead">Bring in your workouts from Apple Health</p>
   <p class="p-muted">Runs, rides and gym sessions arrive by themselves, with heart rate and splits. Distrava only reads; it never writes to Apple Health.</p>
+  <p class="p-muted">If Apple asks how much data to share, choose <b>All Recorded Data and Future Data</b> to bring your whole history.</p>
   <form method="post" action="{{ url_for('main.health_connect') }}" data-saving-form data-busy-label="Waiting for Apple Health…">
     <input type="hidden" name="next" value="{{ next }}" />
     <button type="submit" class="p-btn p-btn-primary p-btn-block">Connect Apple Health</button>
@@ -15,6 +16,16 @@
 
 {% macro status_line(health) -%}
 <div class="p-health-line{{ ' is-running' if health.running }}" data-health-status data-workouts="{{ health.workouts }}" aria-live="polite">{{ health.label }}</div>
+{%- endmacro %}
+
+{# DS-35: older workouts held back by Apple's own setting: say so where you'd miss them. #}
+{% macro history_note(health) -%}
+{% if health.connected and health.history_since %}
+<section class="p-card p-health-history">
+  <p class="p-health-lead">Older workouts aren't shared yet</p>
+  <p class="p-muted">Apple Health only shares data since {{ health.history_since }} with Distrava. To bring in the rest, open the iPhone's Settings → Privacy &amp; Security → Health → Distrava, give full access, then sync here. Workouts you already have aren't doubled.</p>
+</section>
+{% endif %}
 {%- endmacro %}
 
 {% macro more_row(health) -%}
@@ -34,6 +45,7 @@
     {% endif %}
   </div>
 </div>
+{{ history_note(health) }}
 {% if health.connected and health.last_error %}
 {# DS-25: what stopped the last sync, in full, ready to paste into a bug report. #}
 <section class="p-card p-health-error">

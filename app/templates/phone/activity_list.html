@@ -8,6 +8,7 @@
 {% endblock %}
 
 {% block content %}
+{% if health %}{{ healthkit.history_note(health) }}{% endif %}
 {# DS-17: filter chips, then rows grouped by week; the main number sits on the right. #}
 <nav class="p-chips" aria-label="Filter by type">
   {% for t in type_filters %}

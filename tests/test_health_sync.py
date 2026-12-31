@@ -118,10 +118,12 @@ def test_the_next_sync_asks_only_for_what_is_new():
     sync, factory = _sync(source)
     sync.run()
     source.workouts.append(LIFT)
+    source.anchors_asked.clear()
 
     result = sync.run()
 
-    assert source.anchors_asked == [None, b"1"]
+    # The last question is the one that finds nothing more.
+    assert source.anchors_asked == [b"1", b"2"]
     assert result == {"added": 1, "skipped": 0}
 
 
@@ -272,8 +274,8 @@ def test_a_long_history_is_read_in_batches_each_one_saved_as_it_goes():
     result = sync.run()
 
     assert result == {"added": 2 * health_sync.BATCH + 10, "skipped": 0}
-    assert source.anchors_asked == [None, str(health_sync.BATCH).encode(), str(2 * health_sync.BATCH).encode()]
-    assert source.limits_asked == [health_sync.BATCH] * 3
+    assert source.anchors_asked == [None, *(str(n).encode() for n in (health_sync.BATCH, 2 * health_sync.BATCH, 2 * health_sync.BATCH + 10))]
+    assert source.limits_asked == [health_sync.BATCH] * 4
     assert factory().query(HealthSyncState).one().anchor == str(2 * health_sync.BATCH + 10).encode()
 
 

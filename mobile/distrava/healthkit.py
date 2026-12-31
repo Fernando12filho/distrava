@@ -48,6 +48,10 @@ class IOSHealthKit:
         if self._hk.is_available():
             self._hk.watch_workouts(changed)
 
+    def history_limit(self):
+        """Since when Apple Health shares data with the app; None when it shares everything."""
+        return self._hk.earliest_shared()
+
     def workouts_since(self, anchor, limit):
         return self._hk.anchored_workouts(anchor, limit)
 
@@ -95,7 +99,7 @@ class RubiconHealthKit:
     def __init__(self):
         from ctypes import CDLL, c_bool, c_long, c_void_p, string_at
 
-        from rubicon.objc import Block, ObjCClass, ObjCInstance, objc_const
+        from rubicon.objc import SEL, Block, ObjCClass, ObjCInstance, objc_const
         from rubicon.objc.api import ObjCBlock, ObjCBoundMethod
         from rubicon.objc.runtime import load_library, objc_id
 
@@ -105,6 +109,7 @@ class RubiconHealthKit:
         self._wrap = lambda ptr: ObjCInstance(ptr) if ptr else None
         self._bound_method = ObjCBoundMethod
         self._block = Block
+        self._selector = SEL
         self._id = objc_id
         self._bool = c_bool
         self._long = c_long
@@ -228,6 +233,30 @@ class RubiconHealthKit:
             return reply
 
         return self._wait(start)
+
+    def _latest_date(self, dates):
+        """The latest start among the types you limited: before it, a workout may be
+        missing or come without its heart rate. Types shared in full aren't listed."""
+        dates = self._wrap(dates)
+        if dates is None:
+            return None
+        return max((self._seconds(d) for d in self._get(dates, "allValues")), default=None)
+
+    def earliest_shared(self):
+        # iOS 27 lets you share only the past 30 days. Asked by name, since older
+        # systems, and the SDK this is built with, don't have the question.
+        if not self.store.respondsToSelector_(self._selector("getEarliestAuthorizedSampleDateForTypes:completion:")):
+            return None
+
+        def start(finish, fail, guarded):
+            def handler(dates, error):
+                fail(error) if error else finish(self._latest_date(dates))
+
+            reply = self._block(guarded(handler), None, self._id, self._id)
+            self.store.getEarliestAuthorizedSampleDateForTypes_completion_(self._read_types(), reply)
+            return reply
+
+        return self._wait(start, self.STATUS_TIMEOUT)
 
     # Waking in the background ------------------------------------------------
     def _once(self, completion):
