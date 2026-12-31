@@ -336,6 +336,7 @@ From the research file's open questions. Each is asked when its milestone starts
 | 2026-12-31 | #30 built: import a trainer's PDF as a previewed week. New dependency pypdf (pure Python, so it also runs on the phone). Tested with made-up plans and the fake provider, not yet with a real plan or a real AI call |
 | 2026-12-31 | iPhone icon and launch picture: your drawing (`mobile/icons/distrava.svg`), cropped to a square. A new icon or library needs one `briefcase update iOS -r --update-resources` before the release |
 | 2026-12-31 | You saw only recent workouts on the phone. Likely cause: iOS 27 asks each app's owner to share the past 30 days or everything, and leaves the rest out without an error; an old sync position never brings it later. The app now notices the limit, says where to change it (DS-35), and reads from the start once you share more. The next sync after this update also reads everything once more. To check on your iPhone |
+| 2026-12-31 | The Mac app shows your icon in the Dock too, while it runs (`mobile/icons/distrava-mac.png`: rounded, with the margin macOS icons have) |
 
 ## 8. Waiting on
 

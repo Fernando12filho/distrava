@@ -27,3 +27,12 @@ def test_every_ios_size_is_there_square_and_opaque(size):
 def test_the_launch_picture_is_ours_not_the_packagers_default(size):
     data = (ROOT / "mobile" / "icons" / f"distrava-{size}.png").read_bytes()
     assert struct.unpack(">II", data[16:24]) == (size, size)
+
+
+def test_the_mac_window_uses_our_icon():
+    # Read as text: importing run.py would open the real database.
+    assert 'icon=str(ICON)' in (ROOT / "run.py").read_text()
+    data = (ROOT / "mobile" / "icons" / "distrava-mac.png").read_bytes()
+    width, height, _depth, colour = struct.unpack(">IIBB", data[16:26])
+    # With transparency: macOS shows a Dock icon as it is, without rounding it.
+    assert (width, height, colour) == (1024, 1024, 6)
