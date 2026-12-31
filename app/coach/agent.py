@@ -255,10 +255,8 @@ def plan_check(draft, catalog, rebalancer_sessions, context, tail=None):
         {"rule": c["rule"], "reason": c["reason"], "sessions": [_label(by_id[i]) for i in c["session_ids"]], "groups": c["groups"], "new": is_new(c)}
         for c in rebalancer.check_week(rebuilt)
     ]
-    # RULE-WEEK-01, by session count, as on the Week check.
-    hard_runs = progression.run_balance(
-        [rebalancer.effort(s)["hard"] for s in rebuilt if s["kind"] == "run" and s["day_index"] >= 0 and s["status"] != "skipped"]
-    )
+    # RULE-WEEK-01, by running time, with the Week check's own calculation.
+    hard_runs = progression.week_balance(rebuilt, {s["id"]: s["items"] for s in draft["sessions"]}, context.get("seconds_per_meter"))
     # RULE-PROG-02: imported so far plus the draft's runs still to come.
     distance = None
     if context.get("distance"):

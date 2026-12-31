@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from app.coach.progression import break_days, distance_change, return_options, run_balance, scale_item
+from app.coach.progression import break_days, distance_change, return_options, scale_item
 from app.training_rules import (
     DISTANCE_INCREASE_BIG_PCT,
     DISTANCE_INCREASE_NOTE_PCT,
@@ -75,32 +75,3 @@ def test_d7_every_offered_factor_is_inside_the_research_range():
 )
 def test_d7_scaling_cuts_volume_never_reps_or_below_one_set(item, factor, expected):
     assert scale_item(item, factor) == expected
-
-
-# --- RULE-WEEK-01: easy/hard balance of the week's runs, by count ---------------
-
-
-def test_ac_rule_week_01_mostly_easy_runs_need_no_note():
-    assert run_balance([True, False, False, False, False]) == {"runs": 5, "hard": 1, "suggested_hard": 1, "note": False}
-
-
-def test_ac_rule_week_01_one_hard_run_in_three_is_what_the_rule_suggests():
-    # 80/20 can't be expressed by count at 3 runs; the rule says 1 hard run.
-    assert run_balance([True, False, False])["note"] is False
-
-
-def test_ac_rule_week_01_more_hard_runs_than_suggested_get_a_note():
-    assert run_balance([True, True, False, False])["note"] is True
-
-
-def test_ac_rule_week_01_ten_runs_allow_two_hard():
-    assert run_balance([True, True] + [False] * 8)["suggested_hard"] == 2
-
-
-def test_unknown_runs_are_left_out():
-    assert run_balance([True, None, None, False]) == {"runs": 2, "hard": 1, "suggested_hard": 1, "note": False}
-
-
-def test_no_known_runs_means_no_balance():
-    assert run_balance([None, None]) is None
-    assert run_balance([]) is None

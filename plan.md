@@ -192,7 +192,8 @@ _Distrava runs on your iPhone from the same Python code, with phone-made screens
 | A skipped session is dropped; it may move only to a free later day that breaks no spacing rule | coach week check | [R] RULE-PROG-01 — a design choice, no study (said on screen) |
 | This week's running distance (imported so far + planned to come) vs the mean of the last 2 weeks: noted above +20 %; no 10 % cap. A planned run over 10 % longer than the longest of the last 30 days is noted too | coach week check | [R] RULE-PROG-02 (weak–moderate; Buist 2008 found the 10 % rule changed nothing) |
 | After 10+ days without a workout, offer easing the rest of the week to 60 / 70 / 80 / 90 % of planned volume (run distance, ride time, gym sets; never reps); undo restores it | coach week check | [R] RULE-PROG-04 + D7 (you choose; thresholds are judgement calls) |
-| More hard runs than max(1, 20 % of the week's runs) gets a note | coach week check | [R] RULE-WEEK-01 (counted by session for now; D2 decided by time — the Week check moves to time share with 8b) |
+| The hard share of the week's running time is shown; a note when it's over 20 % and there is more than 1 hard run. A run counts whole, as hard or easy | coach week check, `check_plan` | [R] RULE-WEEK-01, by time (D2) |
+| A new running day starts at your middle run of the last 4 weeks, to the nearest 0.5 km; with no recent runs the distance stays empty. Planned runs use that same middle pace for their minutes | adding a run, coach week check | [Y] our choice, not advice (#65) |
 | The coach's training advice comes only from `search_rules` over the research file; it names the rule id, can't cite one it didn't look up, and says "not covered" when the file has nothing | coach agent | [R] the research file itself (AC-18) — no web search, no general knowledge |
 | Session templates (one leg day in the gym split) | coach | [R] RULE-WEEK-04 — runners need 2 strength days with heavy legs — review (M3) |
 | A coach change touches only planned sessions from today on with nothing logged; it may not add a spacing clash (clashes already there are left to the Week check) | coach proposals | [A] my design choice for "you own the plan" — confirm; the spacing check reuses RULE-REC-01/02/04 |
@@ -330,6 +331,7 @@ From the research file's open questions. Each is asked when its milestone starts
 | 2026-12-29 | Step 2: the Library is in the app, with 24 new strength exercises and 5 new mobility ones. The swap list on the Coach week starts with good swaps. The coach is told mobility is only planned when you ask |
 | 2026-12-31 | Your call: #29, #30, #53 and #54 now. #53 fixed first, since background sync uses the same code |
 | 2026-12-31 | #54 built: new workouts are read in the background, and coming back to the app shows how many arrived |
+| 2026-12-31 | #64 and #65 built (part of #29): the easy/hard split is by running time, and new running days start from your own recent runs instead of 8 km |
 
 ## 8. Waiting on
 

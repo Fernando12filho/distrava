@@ -13,6 +13,8 @@ from app.coach import routes as coach_routes
 from app.models import Activity, CoachSession
 from simulated_export import Workout, upload
 
+pytestmark = pytest.mark.usefixtures("runs_8_km")
+
 WEEK = "2026-11-09"
 MONDAY = datetime(2026, 11, 9)
 

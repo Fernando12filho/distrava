@@ -26,6 +26,9 @@ def item_shape(item):
         return "distance"
     if item.get("duration_seconds"):
         return "duration"
+    # #65: a run added without recent runs to go by has its distance still to fill in.
+    if item.get("activity_type") == "Run":
+        return "distance"
     return "none"
 
 
@@ -82,6 +85,8 @@ def form_values(item, units):
     if shape == "sets_seconds":
         return {"sets": str(item["sets"]), "seconds": str(item["duration_seconds"])}
     if shape == "distance":
+        if not item["distance_meters"]:
+            return {"distance": ""}
         value, _unit = analytics.convert_distance(item["distance_meters"], units)
         # The form reposts what it shows, so a coarser display would rewrite the plan on Save.
         return {"distance": _trim(value)}

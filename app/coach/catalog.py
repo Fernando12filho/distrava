@@ -121,10 +121,14 @@ def _distance(slug, meters):
     return {"slug": slug, "distance_meters": meters}
 
 
+# Filled in from the user's recent runs when the day is added (#65); without any,
+# the distance stays empty for the user to say. The app never makes one up.
+USUAL_DISTANCE = "usual"
+
 # What "+" on a day offers. The focus is what the week shows; the items are a
 # sensible default the user (or later the coach) edits.
 SESSION_TEMPLATES = {
-    "running_day": {"kind": "run", "focus": "Running day", "items": [_distance("easy_run", 8000.0)]},
+    "running_day": {"kind": "run", "focus": "Running day", "items": [_distance("easy_run", USUAL_DISTANCE)]},
     "chest_triceps": {
         "kind": "gym",
         "focus": "Chest & Triceps",

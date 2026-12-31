@@ -214,10 +214,10 @@ def _limits(shape):
     }
 
 
-def _adjust(week, args, _catalog):
+def _adjust(week, args, catalog):
     session, item = _item(week, args["item_id"])
     _editable(week, session)
-    shape = volume.item_shape(item)
+    shape = volume.item_shape({**item, "activity_type": catalog.get(item["exercise"], {}).get("activity_type")})
     fields = _SHAPE_FIELDS.get(shape)
     if fields is None:
         raise ToolError(f"Exercise {item['id']} has no volume to adjust.")

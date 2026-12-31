@@ -85,3 +85,11 @@ def fixtures_dir():
     from pathlib import Path
 
     return Path(__file__).parent / "fixtures"
+
+
+@pytest.fixture()
+def runs_8_km(monkeypatch):
+    """A user whose usual run is 8 km at 6 min/km, without a month of imported runs."""
+    from app.coach import routes
+
+    monkeypatch.setattr(routes, "_usual_run", lambda db, today: {"distance_meters": 8000.0, "seconds_per_meter": 0.36})

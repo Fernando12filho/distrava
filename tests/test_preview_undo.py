@@ -15,6 +15,8 @@ from app.coach.keystore import MemoryKeystore
 from app.coach.providers import FakeProvider, ProviderError
 from app.models import CoachLlmCall, CoachProposal, CoachSession, CoachSessionItem, CoachWeek
 
+pytestmark = pytest.mark.usefixtures("runs_8_km")
+
 KEY = "sk-ant-api03-Abc_def-123456789"
 WEEK = "2026-10-19"
 

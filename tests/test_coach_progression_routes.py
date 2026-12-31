@@ -7,6 +7,8 @@ import pytest
 from app.coach import routes as coach_routes
 from app.models import CoachSession, CoachWeek
 
+pytestmark = pytest.mark.usefixtures("runs_8_km")
+
 RESEARCH = (Path(__file__).resolve().parent.parent / "research" / "training-rules.md").read_text()
 
 
@@ -183,14 +185,17 @@ def test_ac_rule_week_01_too_many_hard_runs_are_noted(client, db_session):
     panel = _panel(client)
 
     assert "RULE-WEEK-01" in panel
-    assert "2 of 4 runs" in panel
+    assert "50% of this week's running time is hard; the research suggests about 20%" in panel
 
 
 def test_ac_rule_week_01_one_hard_run_in_three_has_no_note(client, db_session):
     for day, effort in [(3, "hard"), (5, "easy"), (6, "easy")]:
         _add(client, db_session, "running_day", day, effort=effort)
 
-    assert "RULE-WEEK-01" not in _panel(client).split("<details")[0]
+    # The share is shown; the research is only brought up when it's over.
+    panel = _panel(client).split("<details")[0]
+    assert "33.33% of this week's running time is hard, the rest easy." in panel
+    assert "the research suggests" not in panel
 
 
 # --- explanation --------------------------------------------------------------------

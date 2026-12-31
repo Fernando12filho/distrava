@@ -7,6 +7,8 @@ from app.coach import catalog
 from app.coach import routes as coach_routes
 from app.models import CoachExercise, CoachSession, CoachSessionItem, CoachWeek, UserSettings
 
+pytestmark = pytest.mark.usefixtures("runs_8_km")
+
 MONDAY = date(2026, 10, 19)
 DAY_COLUMN = r'class="day-col((?: [a-z]+)*)"'
 

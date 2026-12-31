@@ -16,7 +16,7 @@ from app.coach import tools as coach_tools
 from app.coach.keystore import KeystoreUnavailable
 from app.coach.providers import ProviderError
 from app.coach.usage import call_cost, format_cost
-from app.coach.catalog import ADDABLE_CATEGORIES, SESSION_TEMPLATES
+from app.coach.catalog import ADDABLE_CATEGORIES, SESSION_TEMPLATES, USUAL_DISTANCE
 from app.coach.matcher import SESSION_ACTIVITY_TYPES, TICKED_STATUSES, match_sessions
 from app.coach.week import DAYS_PER_WEEK, week_start_for
 from app.models import (
@@ -42,6 +42,7 @@ from app.training_rules import (
     LONG_RUN_WINDOW_DAYS,
     RETURN_WEEK_FACTORS,
     SETS_PER_MUSCLE_MAINTAIN_MIN,
+    USUAL_RUN_WEEKS,
     Z3_BOUNDARY_FRACTION_HRR,
 )
 
@@ -212,6 +213,7 @@ def _rebalancer_session(session, day_offset, activity, stream, hr_profile):
         "planned_effort": session.planned_effort,
         "srpe": activity.session_rpe if activity else None,
         "z3_minutes": _z3_minutes(activity, stream, *hr_profile) if activity else None,
+        "minutes": activity.duration_seconds / 60 if activity and activity.duration_seconds else None,
         "muscle_groups": groups,
         "hard_set_groups": {g for g, rir in logged if set_log.is_hard(rir)} - {None, "none"},
         "rated_set_groups": {g for g, rir in logged if rir is not None} - {None, "none"},
@@ -265,12 +267,27 @@ def _day_label(day_index):
     return board.DOW_LABELS[day_index % DAYS_PER_WEEK].title() + (" (last week)" if day_index < 0 else "")
 
 
-def _run_distances(db, start, end):
-    """Each imported run's distance between two local dates (end excluded)."""
+def _runs_between(db, start, end):
+    """Imported runs between two local dates (end excluded)."""
     # start_time is UTC; a day of margin each side, then filter on local dates.
     window = (datetime.combine(start - timedelta(days=1), datetime.min.time()), datetime.combine(end + timedelta(days=1), datetime.min.time()))
     runs = db.query(Activity).filter(Activity.activity_type == "Run", Activity.start_time >= window[0], Activity.start_time < window[1])
-    return [a.distance_meters or 0.0 for a in runs if start <= a.local_start_time.date() < end]
+    return [a for a in runs if start <= a.local_start_time.date() < end]
+
+
+def _run_distances(db, start, end):
+    return [a.distance_meters or 0.0 for a in _runs_between(db, start, end)]
+
+
+def _usual_run(db, today):
+    """#65: your middle run of the last weeks, today included."""
+    runs = _runs_between(db, today - timedelta(weeks=USUAL_RUN_WEEKS), today + timedelta(days=1))
+    return progression.usual_run([(a.distance_meters, a.duration_seconds) for a in runs])
+
+
+def _usual_pace(db, today):
+    usual = _usual_run(db, today)
+    return usual["seconds_per_meter"] if usual else None
 
 
 def _run_meters(db, start, end):
@@ -371,10 +388,11 @@ def _progression_view(db, week_start, today, today_index, rebalancer_sessions):
     can_ease = bool(week and is_this_week and week.eased_factor is None and _easable_items(week, today_index))
     options = progression.return_options(days_off) if can_ease else []
 
-    # RULE-WEEK-01, by session count.
-    balance = progression.run_balance(
-        [rebalancer.effort(s)["hard"] for s in rebalancer_sessions if s["kind"] == "run" and s["day_index"] >= 0 and s["status"] != "skipped"]
-    )
+    # RULE-WEEK-01, by running time.
+    items = {s.id: [_plan_of(item) for item in s.items] for s in (week.sessions if week else [])}
+    balance = progression.week_balance(rebalancer_sessions, items, _usual_pace(db, today))
+    if balance:
+        balance["hard_pct"] = _trim2(balance["hard_pct"])
     return {
         "distance": distance,
         "baseline_weeks": DISTANCE_BASELINE_WEEKS,
@@ -928,6 +946,7 @@ def add_session():
         db.add(week)
         db.flush()
 
+    usual = _usual_run(db, date.today())
     exercises = {e.slug: e for e in db.query(CoachExercise).filter(CoachExercise.slug.isnot(None))}
     session = CoachSession(
         week=week,
@@ -944,7 +963,7 @@ def add_session():
                 sets=item.get("sets"),
                 reps=item.get("reps"),
                 duration_seconds=item.get("duration_seconds"),
-                distance_meters=item.get("distance_meters"),
+                distance_meters=usual["distance_meters"] if item.get("distance_meters") == USUAL_DISTANCE and usual else None,
             )
         )
     db.add(session)
@@ -1222,6 +1241,7 @@ def _proposal_context(db, week, today, units):
         "goal": _goal_facts(_current_goal(db), today),
         "week_check": [f"{c['text']} ({', '.join(c['sessions'])}; {c['rule']})" for c in check["conflicts"]],
         "distance": _distance_inputs(db, week.week_start, today),
+        "seconds_per_meter": _usual_pace(db, today),
     }
 
 
@@ -1678,7 +1698,7 @@ def edit_volume(item_id):
     if item is None:
         abort(404)
     units = _get_units(db.query(UserSettings).first())
-    shape = volume.item_shape(_plan_of(item))
+    shape = volume.item_shape({**_plan_of(item), "activity_type": item.exercise.activity_type})
     try:
         updates = volume.parse_volume(shape, request.form, units)
     except ValueError:
