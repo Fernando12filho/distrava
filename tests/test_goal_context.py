@@ -30,7 +30,7 @@ GOAL = {
     "block": {"week": 1, "weeks": 15, "ended": False},
 }
 PROFILE = {"runs_per_week": 3, "gym_days_per_week": 2, "years_running": 1, "usual_run_meters": 4828.03, "avoid": "left knee"}
-ALWAYS_SENT = {"today", "week_start", "units", "profile", "goal", "week_check", "sessions"}
+ALWAYS_SENT = {"today", "week_start", "units", "profile", "goal", "notes", "week_check", "sessions"}
 
 
 def _context(**extra):

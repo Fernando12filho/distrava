@@ -94,6 +94,18 @@
       {% endif %}
     </section>
 
+    {# DS-33: what's special about this week, in your words; only on the weeks it covers. #}
+    {% for n in situations %}
+    <div class="situation-note">
+      <span class="situation-dates">{{ n.dates }}</span>
+      <span class="situation-text">{{ n.text }}</span>
+      <form method="post" action="{{ url_for('coach.delete_note', note_id=n.id) }}" data-saving-form>
+        <input type="hidden" name="week" value="{{ week_start.isoformat() }}" />
+        <button type="submit" class="quiet-btn" aria-label="Remove note: {{ n.text }}">Remove</button>
+      </form>
+    </div>
+    {% endfor %}
+
     {# #43, option B (DS-06): what describes the week sits on the board; the panel is only chat. #}
     <div class="week-strip">
       <div class="today-card">

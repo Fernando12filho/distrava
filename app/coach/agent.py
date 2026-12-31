@@ -12,7 +12,7 @@ import json
 import re
 from datetime import date, timedelta
 
-from app.coach import board, llm_config, progression, read_tools, rebalancer, rules, tools
+from app.coach import board, llm_config, notes, progression, read_tools, rebalancer, rules, tools
 from app.coach.usage import call_cost
 
 # A bad round is a rejected write or a finish that fails the final check: the
@@ -55,6 +55,7 @@ How you work:
 - When the user has limited equipment (travelling, at home), find what fits with search_exercises; bodyweight always fits.
 - Mobility and stretching are optional (RULE-MOB-06): plan them only when the user asks for them.
 - The week's "goal" is what the user is training for and where its block of weeks stands; plan toward it. get_goals gives the same in full, with what the user hasn't said yet: ask rather than assume.
+- When the user tells you about a situation with dates (travel, only some equipment, little time), save it with remember. The week's "notes" are what counts in that week: plan within them, and ignore them outside their dates.
 - The profile's "avoid" is what the user said hurts or should be left out. Keep clear of it when you plan. You can't give injury advice: if asked, say it's not covered and suggest a professional.
 - When you need something that isn't in the request, the week or a tool result, ask with ask_user: one short question with 2 to 4 options. The user can also type their own answer. Don't ask what the week or get_goals already tell you.
 - Every write tool takes a "reason": one short sentence for the user, in plain words.
@@ -189,7 +190,7 @@ def _restore(resume, weeks, load_week):
 
 
 def tool_definitions():
-    defined = copy.deepcopy(read_tools.READ_TOOLS + [PLAN_TOOL, ASK_TOOL] + tools.TOOLS)
+    defined = copy.deepcopy(read_tools.READ_TOOLS + [PLAN_TOOL, ASK_TOOL, notes.TOOL] + tools.TOOLS)
     defined[-1]["cache_control"] = {"type": "ephemeral"}
     return defined
 
@@ -231,6 +232,8 @@ def payload(week, context):
         "profile": context["profile"],
         # AC-22: always sent, even when empty, so "no goal yet" is a fact and not a gap.
         "goal": context.get("goal"),
+        # AC-19: only the notes that count in this week.
+        "notes": notes.during(context.get("notes") or [], week_start, week_start + timedelta(days=rebalancer.DAYS_PER_WEEK - 1)),
         "week_check": context["week_check"],
         "sessions": sessions,
     }
@@ -315,6 +318,11 @@ class _Weeks:
         self.rebalancer = {self.current: rebalancer_sessions}
         self.context = {self.current: context}
         self._load_week = load_week
+        # Situation notes this request adds (#63), beside its changes to the weeks.
+        self.notes = []
+
+    def has_draft(self):
+        return bool(self.changed() or self.notes)
 
     def load(self, week_start):
         if week_start not in self.draft:
@@ -329,7 +337,9 @@ class _Weeks:
         return self.draft[week_start]
 
     def view(self, week_start):
-        return payload(self.load(week_start), self.context[week_start])
+        draft = self.load(week_start)
+        context = self.context[week_start]
+        return payload(draft, {**context, "notes": [*(context.get("notes") or []), *self.notes]})
 
     def owner(self, call):
         """The week holding the session or exercise a call names (this week if none does)."""
@@ -376,7 +386,7 @@ class _Weeks:
             # One week asked about and changed reads as before; anything else names its week.
             label = "" if changed == [self.current] else f"Week of {w:%b %d} · "
             lines += [label + line for line in week_lines]
-        return lines
+        return lines + [notes.line(n) for n in self.notes]
 
 
 # A sentence ends at . ! or ? followed by whitespace, or at a line break, so "8.0 km"
@@ -462,6 +472,18 @@ def _write(weeks, call, catalog, allowed, units, user_units):
     return lines
 
 
+def _remember(weeks, call, allowed, today):
+    note = notes.parse(call["input"], today)
+    # Its text and reason are shown to the user, so they're held to the number rule too.
+    stray = _strays(f"{note['text']} {call['input'].get('reason') or ''}", allowed + "\n" + notes.dates_label(note))
+    if stray:
+        raise tools.ToolError(stray)
+    if note in weeks.notes:
+        raise tools.ToolError("That's already noted.")
+    weeks.notes.append(note)
+    return [notes.line(note)]
+
+
 def _finish_problems(text, weeks, catalog, allowed, units):
     problems = []
     clashes = [c for found in weeks.new_conflicts(catalog).values() for c in found]
@@ -479,7 +501,7 @@ def _finish_problems(text, weeks, catalog, allowed, units):
 
 def _proposal(text, weeks, catalog, units, applied):
     changed = weeks.changed()
-    if not changed:
+    if not weeks.has_draft():
         return {"status": "answer", "reply": text, "calls": [], "after": None, "changes": []}
     reasons = " ".join(dict.fromkeys(r for r in (c["input"].get("reason", "").strip() for c in applied) if r))
     by_week = {}
@@ -492,13 +514,14 @@ def _proposal(text, weeks, catalog, units, applied):
         "calls": [{"name": c["name"], "input": c["input"]} for c in applied],
         "after": weeks.draft[weeks.current],
         "weeks": by_week,
+        "notes": weeks.notes,
         "changes": weeks.change_lines(catalog, units),
     }
 
 
 def _stopped(weeks, catalog, units, applied):
     # AC-14: show what it has only if that draft would pass the final check.
-    if not weeks.changed() or any(weeks.new_conflicts(catalog).values()):
+    if not weeks.has_draft() or any(weeks.new_conflicts(catalog).values()):
         return _failed(STOPPED)
     result = _proposal("", weeks, catalog, units, applied)
     result["reply"] = f"{result['reply']} {STOPPED_WITH_DRAFT}".strip()
@@ -554,6 +577,7 @@ def propose(complete, week, catalog, rebalancer_sessions, request, context, hist
         # `request` is the user's answer to the question the coach paused on.
         if not _restore(resume, weeks, readers.get("load_week")):
             return {"status": "answer", "reply": WEEK_CHANGED, "calls": [], "after": None, "changes": []}
+        weeks.notes = list(resume.get("notes") or [])
         answer = {"type": "tool_result", "tool_use_id": resume["ask_id"], "content": request}
         messages = resume["messages"] + [{"role": "user", "content": resume["feedback"] + [answer]}]
         allowed = resume["allowed"] + "\n" + request
@@ -598,7 +622,10 @@ def propose(complete, week, catalog, rebalancer_sessions, request, context, hist
                         if call["name"] in ("search_rules", "search_exercises"):
                             found = json.loads(content)
                     else:
-                        lines = _write(weeks, call, catalog, allowed, units, user_units)
+                        if call["name"] == notes.TOOL["name"]:
+                            lines = _remember(weeks, call, allowed, context["today"])
+                        else:
+                            lines = _write(weeks, call, catalog, allowed, units, user_units)
                         applied.append(call)
                         content = "OK"
                     feedback.append({"type": "tool_result", "tool_use_id": call["id"], "content": content})
@@ -643,6 +670,7 @@ def propose(complete, week, catalog, rebalancer_sessions, request, context, hist
                         "spent": spent,
                         "steps_used": _step + 1,
                         "originals": {w.isoformat(): state for w, state in weeks.original.items()},
+                        "notes": weeks.notes,
                         "drafts": {w.isoformat(): state for w, state in weeks.draft.items()},
                     }
                 ),

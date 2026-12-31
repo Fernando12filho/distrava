@@ -83,6 +83,7 @@ def test_the_phone_shows_the_same_note(client, engine, db_session, run_on):
     phone = create_app({"TESTING": True, "ENGINE": engine, "LAYOUT": "phone"}).test_client()
 
     assert "Sun's run is 18 km, 28.57% longer" in _text(phone)
+    assert "Week check all clear" not in _text(phone)
 
 
 def test_a_longer_run_before_the_30_days_does_not_count(client, db_session, run_on):

@@ -175,6 +175,8 @@ def goals(sources):
     found = {
         "goal": known.get("goal"),
         "profile": profile,
+        # Situations from today on, each with its days (#63).
+        "notes": known.get("notes") or [],
         "not_set": [fact for fact in PROFILE_FACTS if fact not in profile],
     }
     if found["goal"] is None:

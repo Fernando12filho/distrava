@@ -18,7 +18,8 @@ _SCHEMA_UPGRADES = {
     "coach_sessions": ["matched_activity_id", "planned_effort"],
     "coach_weeks": ["eased_factor", "eased_snapshot"],
     "coach_profile": ["avoid", "usual_run_meters"],
-    "coach_proposals": ["other_weeks", "conversation_id", "steps", "question", "resume"],
+    "coach_proposals": ["other_weeks", "conversation_id", "steps", "question", "resume", "notes"],
+    "coach_notes": ["starts_on", "ends_on"],
     "health_sync_state": ["last_error_detail", "sync_started_at"],
 }
 

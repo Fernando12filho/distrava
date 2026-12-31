@@ -3737,3 +3737,8 @@ a.recent-row:hover {
   .exercise-header-row, .exercise-row { grid-template-columns: minmax(120px, 1fr) 190px 190px; }
   .exercise-header-row > :nth-child(3), .exercise-row > .exercise-muscle { display: none; }
 }
+
+/* DS-33: a situation note, one quiet line above the week. */
+.situation-note { display: flex; align-items: center; gap: 12px; padding: 10px 16px; margin-bottom: 12px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); font-size: 14px; }
+.situation-dates { font: 12px var(--font-mono); color: var(--text-secondary); white-space: nowrap; }
+.situation-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
