@@ -114,7 +114,11 @@ function showPendingMessage(form) {
 
   const question = document.createElement("div");
   question.className = "msg user";
-  question.textContent = text;
+  const input = form.querySelector("input[type=file]");
+  const file = input && input.files[0];
+  // The same words the saved message will have.
+  question.textContent = file ? `${text || "Import this plan"}\n\nAttached: ${file.name}` : text;
+  if (file) document.querySelector("[data-composer-file]").hidden = true;
   const thinking = document.createElement("div");
   thinking.className = "msg coach thinking";
   const who = document.createElement("span");
@@ -190,6 +194,7 @@ function showPendingMessage(form) {
       if (options) options.hidden = false;
       panelBody.scrollTop = panelBody.scrollHeight;
       if (!textarea) return;
+      if (file) showAttachment(input);
       textarea.value = text;
       saveDraft(text);
       growComposer(textarea);
@@ -333,7 +338,26 @@ function initLiveForms() {
     saveDraft(event.target.value);
   });
 
+  // DS-34: the chosen file's name shows above the box, and the file is enough to send.
+  document.addEventListener("change", (event) => {
+    if (event.target.matches(".composer input[type=file]")) showAttachment(event.target);
+  });
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest("[data-file-clear]")) return;
+    const input = document.querySelector(".composer input[type=file]");
+    input.value = "";
+    showAttachment(input);
+  });
+
   restoreDraft();
+}
+
+function showAttachment(input) {
+  const line = document.querySelector("[data-composer-file]");
+  const file = input.files[0];
+  line.hidden = !file;
+  line.querySelector("span").textContent = file ? file.name : "";
+  input.form.querySelector("textarea").required = !file;
 }
 
 // Coming back to the page while the coach works: follow its steps, then show

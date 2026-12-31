@@ -4,6 +4,7 @@ Skipped where Playwright isn't installed (it's dev-only)."""
 
 import threading
 from datetime import date, timedelta
+from pathlib import Path
 
 import pytest
 
@@ -258,3 +259,22 @@ def test_swap_and_remove_stay_inside_the_session_card(browser, server, width):
             .every((control) => control.getBoundingClientRect().right <= card.right);
     }""")
     assert inside
+
+
+def test_a_plan_is_attached_shown_and_sent_without_typing(browser, server, fake):
+    fake.replies.append({"text": "Which week does it start?"})
+    page = _open(browser, server)
+    plan = Path(__file__).parent / "fixtures" / "trainer_plan.pdf"
+
+    page.set_input_files(".composer input[type=file]", plan)
+    assert "trainer_plan.pdf" in page.inner_text("[data-composer-file]")
+    page.click("[data-file-clear]")
+    assert page.locator("[data-composer-file]").is_hidden()
+
+    page.set_input_files(".composer input[type=file]", plan)
+    page.click(".composer button[type=submit]")
+    page.wait_for_selector("text=Which week does it start?")
+
+    assert "Attached: trainer_plan.pdf" in page.inner_text(".coach-thread")
+    assert "Back squat 4x6" in fake.calls[0]["messages"][-1]["content"]
+    assert page.locator("[data-composer-file]").is_hidden()

@@ -3742,3 +3742,11 @@ a.recent-row:hover {
 .situation-note { display: flex; align-items: center; gap: 12px; padding: 10px 16px; margin-bottom: 12px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); font-size: 14px; }
 .situation-dates { font: 12px var(--font-mono); color: var(--text-secondary); white-space: nowrap; }
 .situation-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+/* DS-34: attach a trainer's plan from the message box. */
+.composer-attach { flex: none; display: grid; place-items: center; width: 24px; height: 30px; color: var(--text-muted); cursor: pointer; }
+.composer-attach:hover, .composer-attach:focus-within { color: var(--text-primary); }
+.composer-attach input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.composer-file { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-secondary); }
+.composer-file[hidden] { display: none; }
+.composer-file span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

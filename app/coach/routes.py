@@ -10,7 +10,7 @@ from flask import Blueprint, Response, abort, current_app, jsonify, redirect, re
 from sqlalchemy import func
 
 from app import analytics, library
-from app.coach import agent, assistant, board, goals, hard_sets, notes, progression, rebalancer, rules, set_log, volume
+from app.coach import agent, assistant, board, goals, hard_sets, notes, plan_file, progression, rebalancer, rules, set_log, volume
 from app.coach import profile as coach_profile
 from app.coach import tools as coach_tools
 from app.coach.keystore import KeystoreUnavailable
@@ -1379,6 +1379,11 @@ def coach_working():
 def ask_coach(week):
     db = get_db()
     message = (request.form.get("message") or "").strip()
+    # A browser sends an empty file field when nothing was chosen.
+    upload = request.files.get("plan")
+    upload = upload if upload is not None and upload.filename else None
+    if upload is not None:
+        message = f"{message or 'Import this plan'}\n\nAttached: {upload.filename[:MAX_FILE_NAME]}"
     if not message:
         abort(400)
     try:
@@ -1394,20 +1399,36 @@ def ask_coach(week):
     if not working.start(message, week_start):
         abort(409)
     try:
-        return _ask_coach(db, message, week_start, chosen, working)
+        return _ask_coach(db, message, week_start, chosen, working, upload)
     except BaseException:
         working.finish()
         raise
 
 
-def _ask_coach(db, message, week_start, chosen, working):
+# Long enough to recognise the file by in the chat.
+MAX_FILE_NAME = 80
+
+
+def _ask_coach(db, message, week_start, chosen, working, upload=None):
+    # Read now, while the request is open: a streamed answer runs after it has closed.
+    plan = unreadable = None
+    if upload is not None:
+        try:
+            plan = plan_file.read(upload.read(plan_file.MAX_BYTES + 1))
+        except plan_file.PlanError as err:
+            unreadable = str(err)
+
     # AC-17: when the coach is waiting on a question, this message is the answer
     # and continues that request, in the week it was asked from.
     waiting_on = _open_question(db)
     resume = None
     if waiting_on is not None:
         resume, waiting_on.resume = waiting_on.resume, None
-        week_start = waiting_on.week.week_start
+        if upload is None:
+            week_start = waiting_on.week.week_start
+        else:
+            # A new plan is a new request, not the answer.
+            resume = None
 
     coach_week = db.query(CoachWeek).filter_by(week_start=week_start).first()
     if coach_week is None:
@@ -1415,8 +1436,10 @@ def _ask_coach(db, message, week_start, chosen, working):
         db.add(coach_week)
         db.flush()
     # One preview at a time: a new request replaces the one still waiting, in any week.
-    for waiting in db.query(CoachProposal).filter_by(status="pending"):
-        waiting.status = "discarded"
+    # A file that can't be read asks for nothing, so it replaces nothing.
+    if not unreadable:
+        for waiting in db.query(CoachProposal).filter_by(status="pending"):
+            waiting.status = "discarded"
     db.commit()
 
     today = date.today()
@@ -1427,8 +1450,10 @@ def _ask_coach(db, message, week_start, chosen, working):
     research = _research()
     check, context = _proposal_context(db, coach_week, today, units)
 
+    task = "plan_import" if plan or (resume and resume.get("importing")) else "coach"
+
     def complete(system, messages, tools, on_text=None):
-        return assistant.run_task(db, chosen, "coach", system, messages, tools=tools, on_text=on_text)
+        return assistant.run_task(db, chosen, task, system, messages, tools=tools, on_text=on_text)
 
     conversation = _active_conversation(db) or CoachConversation()
     history = [
@@ -1451,10 +1476,13 @@ def _ask_coach(db, message, week_start, chosen, working):
                 "history": _history_loader(db),
                 "goals": {"goal": context["goal"], "profile": context["profile"], "notes": context["notes"]},
             }
-            result = agent.propose(
-                complete, state, catalog, check["sessions"], message, context, history, readers,
-                on_event=record if on_event else None, resume=resume,
-            )
+            if unreadable:
+                result = {"status": "failed", "reply": unreadable, "calls": [], "after": None, "changes": []}
+            else:
+                result = agent.propose(
+                    complete, state, catalog, check["sessions"], message, context, history, readers,
+                    on_event=record if on_event else None, resume=resume, plan=plan,
+                )
         except ProviderError as err:
             result = {"status": "failed", "reply": str(err), "calls": [], "after": None, "changes": []}
         try:
