@@ -7,9 +7,11 @@
 (function () {
   const lines = () => document.querySelectorAll("[data-health-status]");
   let polling = false;
-  // The last sync this page has shown. A newer one means workouts may have
-  // arrived while the page was cut off or in the background.
-  let seen = null;
+  // What this page shows. More workouts than this means some arrived while it
+  // was cut off or the app was in the background.
+  const line = document.querySelector("[data-health-status]");
+  // A page without the status line doesn't say how many it shows: it starts from the first answer.
+  let seen = { workouts: line ? Number(line.dataset.workouts) : undefined, error: undefined };
 
   const RETRIES = 5;
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -53,8 +55,9 @@
   }
 
   function finished(status) {
-    const { at: before, error: beforeError } = seen;
-    seen = { at: status.last_sync_at, error: status.last_error };
+    const added = status.workouts - seen.workouts;
+    const beforeError = seen.error;
+    seen = { workouts: status.workouts, error: status.last_error };
     document.querySelectorAll("[data-health-sync]").forEach((b) => {
       b.disabled = false;
       b.textContent = "Sync now";
@@ -63,15 +66,14 @@
       location.reload();
       return;
     }
-    const isNew = status.last_sync_at && status.last_sync_at !== before;
-    if (!isNew || !status.last_added) return;
+    if (added <= 0) return;
     const atTop = window.scrollY < 10 && !document.querySelector("input:focus, textarea:focus, select:focus");
     if (atTop) {
       location.reload();
       return;
     }
     lines().forEach((el) => {
-      el.textContent = `${status.last_added} new workout${status.last_added === 1 ? "" : "s"} · `;
+      el.textContent = `${added} new workout${added === 1 ? "" : "s"} · `;
       const link = document.createElement("a");
       link.href = location.href;
       link.className = "p-link";
@@ -86,7 +88,8 @@
     try {
       let status = await askStatus();
       if (!status.connected) return;
-      seen = seen || { at: status.last_sync_at, error: status.last_error };
+      if (seen.error === undefined) seen.error = status.last_error;
+      if (seen.workouts === undefined) seen.workouts = status.workouts;
       status = await post(auto);
       if (!status.started && !status.running) {
         show(status);
@@ -146,7 +149,8 @@
   });
 
   // Opening the app, and coming back to it ------------------------------------
-  sync(true);
+  // iOS can load the page while the app is off screen; showing it syncs then.
+  if (document.visibilityState === "visible") sync(true);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") sync(true);
   });

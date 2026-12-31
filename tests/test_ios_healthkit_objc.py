@@ -184,3 +184,50 @@ def test_a_failure_inside_a_completion_handler_fails_the_sync_at_once(kit):
     with pytest.raises(HealthKitError, match="ZeroDivisionError"):
         kit._wait(start)
     assert time.monotonic() - started < 5
+
+
+# Waking in the background ------------------------------------------------------------
+
+
+class _Store:
+    """Keeps what it was asked instead of running it; a Mac has no Health data."""
+
+    def executeQuery_(self, query):
+        self.query = query
+
+    def enableBackgroundDeliveryForType_frequency_withCompletion_(self, kind, frequency, reply):
+        self.background = (kind, frequency)
+
+
+def _wake(kit, monkeypatch, changed, error=None):
+    """Watches with a real observer query, then answers it the way HealthKit does."""
+    replies = []
+    make = kit._block
+    monkeypatch.setattr(kit, "_block", lambda f, *types: (replies.append(f), make(f, *types))[1])
+    monkeypatch.setattr(kit, "store", _Store())
+    kit.watch_workouts(changed)
+
+    told = []
+    completion = objc.Block(lambda: told.append(True), None)
+    replies[0](None, completion.block, error)
+    return told
+
+
+def test_ios_is_told_through_its_own_completion_handler(kit, monkeypatch):
+    waiting = []
+
+    told = _wake(kit, monkeypatch, waiting.append)
+
+    assert str(kit.store.query.objectType.identifier) == "HKWorkoutTypeIdentifier"
+    assert kit.store.background[1] == 1  # as soon as a workout is saved
+    assert told == []
+    waiting[0]()
+    waiting[0]()
+    assert told == [True]
+
+
+def test_ios_is_told_even_when_the_app_fails_to_start_a_sync(kit, monkeypatch):
+    def changed(done):
+        raise RuntimeError("no")
+
+    assert _wake(kit, monkeypatch, changed) == [True]

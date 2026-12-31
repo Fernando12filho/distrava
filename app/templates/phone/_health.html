@@ -14,7 +14,7 @@
 {%- endmacro %}
 
 {% macro status_line(health) -%}
-<div class="p-health-line{{ ' is-running' if health.running }}" data-health-status aria-live="polite">{{ health.label }}</div>
+<div class="p-health-line{{ ' is-running' if health.running }}" data-health-status data-workouts="{{ health.workouts }}" aria-live="polite">{{ health.label }}</div>
 {%- endmacro %}
 
 {% macro more_row(health) -%}
@@ -22,7 +22,7 @@
   <div class="p-row">
     <div class="p-row-main">
       <div class="p-row-title">Apple Health</div>
-      <div class="p-row-sub" data-health-status aria-live="polite">{{ health.label }}</div>
+      <div class="p-row-sub" data-health-status data-workouts="{{ health.workouts }}" aria-live="polite">{{ health.label }}</div>
     </div>
     {% if health.connected %}
     <button type="button" class="p-btn" data-health-sync>{{ "Try again" if health.interrupted else "Sync now" }}</button>

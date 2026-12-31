@@ -6,6 +6,7 @@ thin adapter that hands back plain values (seconds since 1970, metres, bpm);
 what the app does with them is decided in plain Python, tested without a phone.
 """
 
+import sys
 import threading
 from datetime import datetime
 
@@ -14,6 +15,9 @@ from datetime import datetime
 # whether you allowed it, only whether you were asked.
 SHOULD_REQUEST = 1
 UNNECESSARY = 2
+
+# HKUpdateFrequencyImmediate: wake the app as soon as a workout is saved.
+IMMEDIATE = 1
 
 
 class HealthKitError(RuntimeError):
@@ -39,6 +43,10 @@ class IOSHealthKit:
     def request_authorization(self):
         if self._hk.is_available():
             self._hk.request_authorization()
+
+    def watch_workouts(self, changed):
+        if self._hk.is_available():
+            self._hk.watch_workouts(changed)
 
     def workouts_since(self, anchor, limit):
         return self._hk.anchored_workouts(anchor, limit)
@@ -85,10 +93,10 @@ class RubiconHealthKit:
     _unanswered = ()
 
     def __init__(self):
-        from ctypes import c_bool, c_long, string_at
+        from ctypes import CDLL, c_bool, c_long, c_void_p, string_at
 
         from rubicon.objc import Block, ObjCClass, ObjCInstance, objc_const
-        from rubicon.objc.api import ObjCBoundMethod
+        from rubicon.objc.api import ObjCBlock, ObjCBoundMethod
         from rubicon.objc.runtime import load_library, objc_id
 
         lib = load_library("HealthKit")
@@ -101,6 +109,11 @@ class RubiconHealthKit:
         self._bool = c_bool
         self._long = c_long
         self._string_at = string_at
+        self._objc_block = ObjCBlock
+        system = CDLL(None)
+        self._block_copy, self._block_release = system._Block_copy, system._Block_release
+        self._block_copy.restype, self._block_copy.argtypes = c_void_p, [c_void_p]
+        self._block_release.restype, self._block_release.argtypes = None, [c_void_p]
 
         self.store = ObjCClass("HKHealthStore").alloc().init()
         quantity = ObjCClass("HKQuantityType").quantityTypeForIdentifier_
@@ -215,6 +228,58 @@ class RubiconHealthKit:
             return reply
 
         return self._wait(start)
+
+    # Waking in the background ------------------------------------------------
+    def _once(self, completion):
+        """HealthKit's completion handler as a function that calls it one time.
+
+        Copied, because the handler is only ours until the callback returns and
+        the sync answers later."""
+        kept = self._block_copy(completion)
+        lock = threading.Lock()
+        waiting = [kept]
+
+        def done():
+            with lock:
+                if not waiting:
+                    return
+                block = waiting.pop()
+            self._objc_block(self._id(block), None)()
+            self._block_release(block)
+
+        return done
+
+    def watch_workouts(self, changed):
+        """Calls `changed(done)` when a workout is saved, waking the app if it's in
+        the background. `done` must be called every time: after three wakes
+        without it, iOS stops waking the app."""
+
+        def woken(query, completion, error):
+            done = self._once(completion)
+            if error:
+                print(f"Apple Health observer: {self._wrap(error).localizedDescription}", file=sys.stderr)
+                done()
+                return
+            try:
+                changed(done)
+            except Exception as problem:  # noqa: BLE001 — iOS is told whatever happens here
+                print(f"Apple Health wake failed: {problem!r}", file=sys.stderr)
+                done()
+
+        def enabled(success, error):
+            if error:
+                print(f"Background delivery: {self._wrap(error).localizedDescription}", file=sys.stderr)
+
+        # Both stay for as long as the app runs.
+        self._watching = (
+            self._block(woken, None, self._id, self._id, self._id),
+            self._block(enabled, None, self._bool, self._id),
+        )
+        query = self._cls("HKObserverQuery").alloc().initWithSampleType_predicate_updateHandler_(
+            self.workout_type, None, self._watching[0]
+        )
+        self.store.executeQuery_(query)
+        self.store.enableBackgroundDeliveryForType_frequency_withCompletion_(self.workout_type, IMMEDIATE, self._watching[1])
 
     # Workouts --------------------------------------------------------------
     def _archive_anchor(self, anchor):
