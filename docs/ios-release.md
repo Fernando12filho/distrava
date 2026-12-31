@@ -84,3 +84,10 @@ installs it.
 - The export-compliance question is answered in the app's Info.plist
   (`ITSAppUsesNonExemptEncryption = false`: only standard HTTPS).
 - Team ID and any key stay on your Mac; nothing secret is committed.
+
+## After a new icon or library
+
+An iPhone project that already exists keeps its old icon and libraries until it
+is told to refresh them. Run this once, then release as usual:
+
+    .venv/bin/briefcase update iOS -r --update-resources
