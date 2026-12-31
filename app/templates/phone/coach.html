@@ -72,11 +72,24 @@
       {% endif %}
     </section>
 
+    {# DS-33: what's special about this week, in your words; only on the weeks it covers. #}
+    {% for n in situations %}
+    <div class="situation-note">
+      <span class="situation-dates">{{ n.dates }}</span>
+      <span class="situation-text">{{ n.text }}</span>
+      <form method="post" action="{{ url_for('coach.delete_note', note_id=n.id) }}" data-saving-form>
+        <input type="hidden" name="week" value="{{ week_start.isoformat() }}" />
+        <button type="submit" class="quiet-btn" aria-label="Remove note: {{ n.text }}">Remove</button>
+      </form>
+    </div>
+    {% endfor %}
+
     {# DS-21: week check and hard sets in one line; tap to open. #}
     {% set prog = week_check.progression %}
     {% set notes = week_check.conflicts|length + week_check.skipped|length
         + (1 if prog.eased or prog.return_options else 0)
         + (1 if prog.distance and prog.distance.level else 0)
+        + (1 if prog.long_run else 0)
         + (1 if prog.balance and prog.balance.note else 0) %}
     <details class="p-week-summary p-card">
       <summary class="p-summary-line"><span><b>Week check</b> {{ 'all clear' if notes == 0 else notes ~ ' note' ~ ('s' if notes != 1 else '') }} · <b>Hard sets</b> {{ hard_sets.groups|length }} group{{ 's' if hard_sets.groups|length != 1 }}</span><span class="p-chev" aria-hidden="true">⌄</span></summary>

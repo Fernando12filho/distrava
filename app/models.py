@@ -374,6 +374,8 @@ class CoachProposal(Base):
     # No status of its own: SQLite can't widen the CHECK on existing databases.
     question = Column(JSON, nullable=True)
     resume = Column(JSON, nullable=True)
+    # Situation notes this request adds (#63): [{"text", "from", "to"}], each with its row id once accepted.
+    notes = Column(JSON, nullable=True)
 
     conversation = relationship(
         "CoachConversation", backref=backref("proposals", cascade="all, delete-orphan", order_by="CoachProposal.id")
@@ -404,3 +406,6 @@ class CoachNote(Base):
     created_at = Column(DateTime, default=_utc_now)
     text = Column(Text, nullable=False)
     tags = Column(JSON, nullable=False, default=list)
+    # A situation counts on these days only, both included (AC-19).
+    starts_on = Column(Date, nullable=True)
+    ends_on = Column(Date, nullable=True)

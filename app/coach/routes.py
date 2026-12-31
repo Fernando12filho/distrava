@@ -10,7 +10,7 @@ from flask import Blueprint, Response, abort, current_app, jsonify, redirect, re
 from sqlalchemy import func
 
 from app import analytics, library
-from app.coach import agent, assistant, board, goals, hard_sets, progression, rebalancer, rules, set_log, volume
+from app.coach import agent, assistant, board, goals, hard_sets, notes, progression, rebalancer, rules, set_log, volume
 from app.coach import profile as coach_profile
 from app.coach import tools as coach_tools
 from app.coach.keystore import KeystoreUnavailable
@@ -26,6 +26,7 @@ from app.models import (
     CoachConversation,
     CoachExercise,
     CoachGoal,
+    CoachNote,
     CoachProposal,
     CoachSession,
     CoachSessionItem,
@@ -899,6 +900,7 @@ def board_page():
         days=days,
         coach=coach,
         goal=goal,
+        situations=_notes_on(db, week_start),
         plan_week=plan_week,
         week_start=week_start,
         week_number=week_start.isocalendar()[1],
@@ -1242,7 +1244,25 @@ def _proposal_context(db, week, today, units):
         "week_check": [f"{c['text']} ({', '.join(c['sessions'])}; {c['rule']})" for c in check["conflicts"]],
         "distance": _distance_inputs(db, week.week_start, today),
         "seconds_per_meter": _usual_pace(db, today),
+        "notes": _saved_notes(db, today),
     }
+
+
+def _saved_notes(db, today):
+    """Situation notes that still count, today or later, oldest first."""
+    rows = db.query(CoachNote).filter(CoachNote.starts_on.isnot(None), CoachNote.ends_on >= today).order_by(CoachNote.starts_on, CoachNote.id)
+    return [_note_view(n) for n in rows]
+
+
+def _note_view(row):
+    return {"text": row.text, "from": row.starts_on.isoformat(), "to": row.ends_on.isoformat()}
+
+
+def _notes_on(db, week_start):
+    """DS-33: the notes of the week on screen, past weeks included."""
+    week_end = week_start + timedelta(days=DAYS_PER_WEEK - 1)
+    rows = db.query(CoachNote).filter(CoachNote.starts_on <= week_end, CoachNote.ends_on >= week_start).order_by(CoachNote.starts_on, CoachNote.id)
+    return [{"id": n.id, "text": n.text, "dates": notes.dates_label(_note_view(n))} for n in rows]
 
 
 def _week_loader(db, today):
@@ -1429,7 +1449,7 @@ def _ask_coach(db, message, week_start, chosen, working):
                 "load_week": _week_loader(db, today),
                 "rules": research,
                 "history": _history_loader(db),
-                "goals": {"goal": context["goal"], "profile": context["profile"]},
+                "goals": {"goal": context["goal"], "profile": context["profile"], "notes": context["notes"]},
             }
             result = agent.propose(
                 complete, state, catalog, check["sessions"], message, context, history, readers,
@@ -1504,6 +1524,7 @@ def _save_proposal(db, coach_week, conversation, message, result, steps):
             before=before,
             after=after,
             other_weeks=other_weeks,
+            notes=result.get("notes") or None,
             steps=steps,
         )
     )
@@ -1539,6 +1560,31 @@ def _proposal_or_404(db, proposal_id):
     return proposal
 
 
+def _add_notes(db, wanted):
+    added = []
+    for note in wanted or []:
+        row = CoachNote(text=note["text"], starts_on=date.fromisoformat(note["from"]), ends_on=date.fromisoformat(note["to"]))
+        db.add(row)
+        db.flush()
+        added.append({**note, "id": row.id})
+    return added or None
+
+
+@bp.route("/notes/<int:note_id>/delete", methods=["POST"])
+def delete_note(note_id):
+    db = get_db()
+    note = db.get(CoachNote, note_id)
+    if note is None:
+        abort(404)
+    try:
+        week_start = week_start_for(date.fromisoformat(request.form.get("week", "")))
+    except ValueError:
+        abort(400)
+    db.delete(note)
+    db.commit()
+    return redirect(_board_url(week_start), code=303)
+
+
 @bp.route("/proposals/<int:proposal_id>/accept", methods=["POST"])
 def accept_proposal(proposal_id):
     db = get_db()
@@ -1565,6 +1611,7 @@ def accept_proposal(proposal_id):
             else:
                 other_weeks[start.isoformat()] = {"before": before, "after": after, "created_week": created}
         proposal.other_weeks = other_weeks or None
+        proposal.notes = _add_notes(db, proposal.notes)
         proposal.status = "accepted"
     db.commit()
     return redirect(_board_url(proposal.week.week_start), code=303)
@@ -1603,6 +1650,10 @@ def undo_proposal(proposal_id):
                 db.refresh(week)
                 if not week.sessions and not week.proposals:
                     db.delete(week)
+        for note in proposal.notes or []:
+            # Already gone when you deleted it yourself.
+            if (row := db.get(CoachNote, note["id"])) is not None:
+                db.delete(row)
         proposal.status = "undone"
         db.commit()
     return redirect(_board_url(proposal.week.week_start), code=303)

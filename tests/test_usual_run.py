@@ -91,6 +91,7 @@ def test_without_recent_runs_the_distance_is_yours_to_fill_in(engine, client, db
     html = page.get(url).get_data(as_text=True)
     assert re.search(r'name="distance" value=""', html)
     assert "None" not in _text(page, url)
+    assert "no distance yet" in _text(page, url) and "1 exercise" not in _text(page, url)
 
     assert page.post(f"/coach/items/{session.items[0].id}/volume", data={"distance": "7"}).status_code == 303
     db_session.expire_all()

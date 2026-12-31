@@ -40,6 +40,8 @@ def session_summary(kind, items, units):
     total_seconds = sum((i.get("duration_seconds") or 0) * (i.get("sets") or 1) for i in items)
     if total_seconds:
         return analytics.format_duration(total_seconds)
+    if kind == "run":
+        return "no distance yet"
     count = len(items)
     return f"{count} exercise" if count == 1 else f"{count} exercises"
 
