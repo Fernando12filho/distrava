@@ -175,13 +175,16 @@ class HealthSync:
         self._lock = threading.Lock()
         self._running = False
         self._last_started = None
+        # Permission, once given, is remembered: asking the phone again on every
+        # page would make pages wait for Apple Health.
+        self._connected = False
 
     # Starting --------------------------------------------------------------
     def start(self, force=False):
         """Runs a sync in the background. False if one is running or one ran moments ago."""
         # A sync the phone cut off isn't retried by itself: if it is what closes
         # the app, the app would close on every opening. A pull or Try again does.
-        if not force and self.status()["interrupted"]:
+        if not force and self._was_interrupted():
             return False
         with self._lock:
             now = self.now()
@@ -212,10 +215,16 @@ class HealthSync:
 
     # Syncing ---------------------------------------------------------------
     def run(self):
-        if self.source.needs_authorization():
-            return {"added": 0, "skipped": 0, "error": "not connected"}
         db = self.session_factory()
         try:
+            try:
+                if self.source.needs_authorization():
+                    self._connected = False
+                    return {"added": 0, "skipped": 0, "error": "not connected"}
+                self._connected = True
+                permission_error = None
+            except Exception as error:  # noqa: BLE001 — reported below like any other bridge failure
+                permission_error = error
             state = db.query(HealthSyncState).first()
             if state is None:
                 state = HealthSyncState()
@@ -225,6 +234,8 @@ class HealthSync:
             newest_id = db.query(func.max(Activity.id)).scalar() or 0
             result = {"added": 0, "skipped": 0}
             try:
+                if permission_error:
+                    raise permission_error
                 while True:
                     summaries, next_anchor = self.source.workouts_since(state.anchor, BATCH)
                     for summary in sorted(summaries, key=lambda s: s["start"]):
@@ -304,6 +315,23 @@ class HealthSync:
         return self.now().astimezone(timezone.utc).replace(tzinfo=None)
 
     # Status ----------------------------------------------------------------
+    def _was_interrupted(self):
+        db = self.session_factory()
+        try:
+            state = db.query(HealthSyncState).first()
+            with self._lock:
+                return bool(state and state.sync_started_at) and not self._running
+        finally:
+            db.close()
+
+    def _needs_authorization(self, state):
+        if not self._connected:
+            try:
+                self._connected = not self.source.needs_authorization()
+            except Exception:  # noqa: BLE001 — a page still opens; an earlier sync means you connected
+                return not (state and state.last_sync_at)
+        return not self._connected
+
     def status(self):
         db = self.session_factory()
         try:
@@ -312,7 +340,7 @@ class HealthSync:
                 running = self._running
             return {
                 "running": running,
-                "needs_authorization": self.source.needs_authorization(),
+                "needs_authorization": self._needs_authorization(state),
                 "last_sync_at": state.last_sync_at if state else None,
                 "last_added": state.last_added if state else None,
                 "last_error": state.last_error if state else None,

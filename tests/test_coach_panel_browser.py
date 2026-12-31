@@ -249,7 +249,7 @@ def test_a_message_streams_its_steps_and_answer_then_shows_the_saved_thread(brow
 @pytest.mark.parametrize("width", [1280, 1440])
 def test_swap_and_remove_stay_inside_the_session_card(browser, server, width):
     page = _open(browser, server, width=width)
-    page.click("text=Chest & Triceps")
+    page.click(".session-focus >> text=Chest & Triceps")
     page.wait_for_selector(".exercise-row")
 
     inside = page.evaluate("""() => {
