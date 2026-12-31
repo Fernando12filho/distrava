@@ -77,6 +77,12 @@ class RubiconHealthKit:
     """
 
     TIMEOUT = 120
+    # Asking whether you connected Apple Health reads no data, so it answers fast or not at all.
+    STATUS_TIMEOUT = 30
+
+    # Replies still owed when we stopped waiting. HealthKit may yet call them,
+    # and calling one Python already freed would close the app.
+    _unanswered = ()
 
     def __init__(self):
         from ctypes import c_bool, c_long, string_at
@@ -139,8 +145,11 @@ class RubiconHealthKit:
         return str(self._get(self._get(revision, "source"), "name"))
 
     # Waiting on HealthKit --------------------------------------------------
-    def _wait(self, start):
-        """Runs `start(finish)`; HealthKit calls finish(value) or fail(message) later."""
+    def _wait(self, start, timeout=None):
+        """Runs `start(finish, fail, guarded)`; HealthKit calls finish(value) or fail(message) later.
+
+        `start` returns the reply it handed over. It is held here, per question:
+        a sync and a page can ask at the same moment."""
         done = threading.Event()
         box = {}
 
@@ -164,8 +173,9 @@ class RubiconHealthKit:
 
             return run
 
-        start(finish, fail, guarded)
-        if not done.wait(self.TIMEOUT):
+        reply = start(finish, fail, guarded)
+        if not done.wait(min(timeout or self.TIMEOUT, self.TIMEOUT)):
+            self._unanswered = (*self._unanswered, reply)
             raise HealthKitError("Apple Health didn't answer in time")
         if "error" in box:
             raise HealthKitError(box["error"])
@@ -186,21 +196,23 @@ class RubiconHealthKit:
             def handler(status, error):
                 fail(error) if error else finish(int(status))
 
-            self._handler = self._block(guarded(handler), None, self._long, self._id)
+            reply = self._block(guarded(handler), None, self._long, self._id)
             self.store.getRequestStatusForAuthorizationToShareTypes_readTypes_completion_(
-                None, self._read_types(), self._handler
+                None, self._read_types(), reply
             )
+            return reply
 
-        return self._wait(start)
+        return self._wait(start, self.STATUS_TIMEOUT)
 
     def request_authorization(self):
         def start(finish, fail, guarded):
             def handler(success, error):
                 fail(error) if error else finish(bool(success))
 
-            self._handler = self._block(guarded(handler), None, self._bool, self._id)
+            reply = self._block(guarded(handler), None, self._bool, self._id)
             # Nothing to share: Distrava never writes to Apple Health.
-            self.store.requestAuthorizationToShareTypes_readTypes_completion_(None, self._read_types(), self._handler)
+            self.store.requestAuthorizationToShareTypes_readTypes_completion_(None, self._read_types(), reply)
+            return reply
 
         return self._wait(start)
 
@@ -229,11 +241,12 @@ class RubiconHealthKit:
                     return
                 finish(self._anchored_result(added, new_anchor))
 
-            self._handler = self._block(guarded(handler), None, self._id, self._id, self._id, self._id, self._id)
+            reply = self._block(guarded(handler), None, self._id, self._id, self._id, self._id, self._id)
             query = self._cls("HKAnchoredObjectQuery").alloc().initWithType_predicate_anchor_limit_resultsHandler_(
-                self.workout_type, None, anchor_object, limit, self._handler
+                self.workout_type, None, anchor_object, limit, reply
             )
             self.store.executeQuery_(query)
+            return reply
 
         return self._wait(start)
 
@@ -277,14 +290,15 @@ class RubiconHealthKit:
                     return
                 finish(self._sample_results(results, convert))
 
-            self._handler = self._block(guarded(handler), None, self._id, self._id, self._id)
+            reply = self._block(guarded(handler), None, self._id, self._id, self._id)
             sort = self._cls("NSSortDescriptor").sortDescriptorWithKey_ascending_(
                 self._c("HKSampleSortIdentifierStartDate"), True
             )
             query = self._cls("HKSampleQuery").alloc().initWithSampleType_predicate_limit_sortDescriptors_resultsHandler_(
-                sample_type, predicate, 0, self._cls("NSArray").arrayWithObject_(sort), self._handler
+                sample_type, predicate, 0, self._cls("NSArray").arrayWithObject_(sort), reply
             )
             self.store.executeQuery_(query)
+            return reply
 
         return self._wait(start)
 
@@ -339,8 +353,9 @@ class RubiconHealthKit:
                 if done:
                     finish(batch)
 
-            self._handler = self._block(guarded(handler), None, self._id, self._id, self._bool, self._id)
-            query = self._cls("HKWorkoutRouteQuery").alloc().initWithRoute_dataHandler_(route, self._handler)
+            reply = self._block(guarded(handler), None, self._id, self._id, self._bool, self._id)
+            query = self._cls("HKWorkoutRouteQuery").alloc().initWithRoute_dataHandler_(route, reply)
             self.store.executeQuery_(query)
+            return reply
 
         return self._wait(start)

@@ -7,6 +7,38 @@
 (function () {
   const lines = () => document.querySelectorAll("[data-health-status]");
   let polling = false;
+  // The last sync this page has shown. A newer one means workouts may have
+  // arrived while the page was cut off or in the background.
+  let seen = null;
+
+  const RETRIES = 5;
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+
+  // iOS cuts the page's connections when you leave the app, and can leave one
+  // hanging: each question has a time limit and is asked again a few times.
+  // The limit is just over the phone's own 30 s one, so its answer comes first.
+  async function ask(url, options = {}) {
+    const cut = new AbortController();
+    const timer = setTimeout(() => cut.abort(), 35000);
+    try {
+      const response = await fetch(url, { ...options, signal: cut.signal });
+      if (!response.ok) throw new Error(`${url} failed: ${response.status}`);
+      return await response.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function askStatus() {
+    for (let left = RETRIES; ; left -= 1) {
+      try {
+        return await ask("/health/status");
+      } catch (e) {
+        if (left <= 0) throw e;
+        await wait(800);
+      }
+    }
+  }
 
   function show(status) {
     lines().forEach((el) => {
@@ -17,10 +49,12 @@
 
   function post(auto) {
     const body = new URLSearchParams(auto ? { auto: "1" } : {});
-    return fetch("/health/sync", { method: "POST", body }).then((r) => r.json());
+    return ask("/health/sync", { method: "POST", body });
   }
 
-  function finished(before, beforeError, status) {
+  function finished(status) {
+    const { at: before, error: beforeError } = seen;
+    seen = { at: status.last_sync_at, error: status.last_error };
     document.querySelectorAll("[data-health-sync]").forEach((b) => {
       b.disabled = false;
       b.textContent = "Sync now";
@@ -50,21 +84,29 @@
     if (polling) return;
     polling = true;
     try {
-      let status = await fetch("/health/status").then((r) => r.json());
+      let status = await askStatus();
       if (!status.connected) return;
-      const before = status.last_sync_at;
-      const beforeError = status.last_error;
+      seen = seen || { at: status.last_sync_at, error: status.last_error };
       status = await post(auto);
-      if (!status.started && !status.running) return;
+      if (!status.started && !status.running) {
+        show(status);
+        finished(status);
+        return;
+      }
       show({ ...status, running: true, label: "Apple Health · syncing…" });
       while (status.running || status.started) {
-        await new Promise((done) => setTimeout(done, 800));
-        status = await fetch("/health/status").then((r) => r.json());
+        await wait(800);
+        status = await askStatus();
         show(status);
       }
-      finished(before, beforeError, status);
+      finished(status);
     } catch (e) {
-      // Offline server or a page being left: the next opening tries again.
+      // A page being left, or no answer after several tries: say so rather than
+      // leave "syncing…". The next opening asks again.
+      lines().forEach((el) => {
+        el.textContent = "Apple Health · couldn't check, pull to try again";
+        el.classList.remove("is-running");
+      });
     } finally {
       polling = false;
       document.querySelectorAll("[data-health-sync]").forEach((b) => {
