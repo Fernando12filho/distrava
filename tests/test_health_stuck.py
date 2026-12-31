@@ -203,7 +203,7 @@ def test_a_sync_that_finished_while_you_were_away_still_shows_its_new_workouts(p
     page, url = page_and_server
     page.goto(f"{url}/dashboard", wait_until="networkidle")
     page.wait_for_selector("[data-health-status]:has-text('synced just now')")
-    done = '{"connected": true, "running": false, "started": false, "label": "Apple Health · synced just now", "last_sync_at": "later", "last_added": 1, "last_error": null}'
+    done = '{"connected": true, "running": false, "started": false, "label": "Apple Health · synced just now", "workouts": 1, "last_error": null}'
     page.route("**/health/s*", lambda route: route.fulfill(body=done, content_type="application/json"))
     page.evaluate("document.body.style.minHeight = '3000px'; window.scrollTo(0, 500)")
 

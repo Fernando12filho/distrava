@@ -14,6 +14,8 @@ The bridge's side of the contract:
   workouts_between(start, end) -> summaries
   workout_route(summary) -> [(t, lat, lon, elevation | None)]
   resting_heart_rates(days) -> [(date, bpm)]
+  watch_workouts(changed)                      optional; calls changed(done) when a
+                                               workout is saved, also in the background
 """
 
 import math
@@ -30,6 +32,10 @@ from app.models import Activity, ActivityStream, HealthSyncState
 # Opening the app twice in a row reads Apple Health once; a pull-to-refresh or
 # Apple Health waking the app always reads.
 AUTO_SYNC_SPACING = timedelta(minutes=5)
+
+# iOS gives a woken app under half a minute and wants an answer within it. A
+# sync still going keeps its finished batches and goes on at the next wake.
+BACKGROUND_SECONDS = 20
 
 # Workouts read from Apple Health at a time. Years of history read at once
 # closed the app on the phone; a batch at a time keeps memory small, and each
@@ -172,12 +178,14 @@ class HealthSync:
         self.session_factory = session_factory
         self.now = now or (lambda: datetime.now(timezone.utc))
         self.runner = runner
-        self._lock = threading.Lock()
+        self._lock = threading.Condition()
         self._running = False
         self._last_started = None
         # Permission, once given, is remembered: asking the phone again on every
         # page would make pages wait for Apple Health.
         self._connected = False
+        self._in_background = lambda: False
+        self._may_watch = self._watching = False
 
     # Starting --------------------------------------------------------------
     def start(self, force=False):
@@ -185,6 +193,9 @@ class HealthSync:
         # A sync the phone cut off isn't retried by itself: if it is what closes
         # the app, the app would close on every opening. A pull or Try again does.
         if not force and self._was_interrupted():
+            return False
+        # iOS may load the page while the app is woken in the background; that wake syncs already.
+        if not force and self._in_background():
             return False
         with self._lock:
             now = self.now()
@@ -202,19 +213,84 @@ class HealthSync:
             try:
                 self.run()
             finally:
-                with self._lock:
-                    self._running = False
+                self._release()
 
         self.runner(job)
         return True
 
+    def _release(self):
+        with self._lock:
+            self._running = False
+            self._lock.notify_all()
+
     def connect(self):
         """Asks for read access to Apple Health, then syncs."""
+        # A watch started without permission was dropped by iOS, so it starts again.
+        if self.source.needs_authorization():
+            self._watching = False
         self.source.request_authorization()
+        self._begin_watching()
         return self.start(force=True)
 
+    # In the background (#54) -------------------------------------------------
+    def watch(self, in_background):
+        """Lets Apple Health wake the app for new workouts. Called as the app starts,
+        since iOS delivers a wake right after launch. `in_background` says whether
+        the app is off screen; on screen, the page syncs."""
+        self._in_background = in_background
+        self._may_watch = True
+        db = self.session_factory()
+        try:
+            state = db.query(HealthSyncState).first()
+            synced_before = bool(state and state.last_sync_at)
+        finally:
+            db.close()
+        # Not asked of Apple Health: starting the app shouldn't wait for it.
+        if synced_before:
+            self._begin_watching()
+
+    def _begin_watching(self):
+        if self._may_watch and not self._watching and hasattr(self.source, "watch_workouts"):
+            self._watching = True
+            self.source.watch_workouts(self._woken)
+
+    def _woken(self, done):
+        told = threading.Lock()
+
+        def tell():
+            if told.acquire(blocking=False):
+                done()
+
+        limit = threading.Timer(BACKGROUND_SECONDS, tell)
+        limit.daemon = True
+        limit.start()
+
+        def job():
+            try:
+                # A sync that closed the app isn't repeated behind your back either.
+                if self._in_background() and not self._was_interrupted() and self._claim():
+                    try:
+                        self.run(background=True)
+                    finally:
+                        self._release()
+            finally:
+                limit.cancel()
+                tell()
+
+        self.runner(job)
+
+    def _claim(self):
+        """Waits for a sync already going: it may have started before this workout was saved."""
+        with self._lock:
+            if not self._lock.wait_for(lambda: not self._running, timeout=BACKGROUND_SECONDS):
+                return False
+            self._running = True
+            return True
+
     # Syncing ---------------------------------------------------------------
-    def run(self):
+    def run(self, background=False):
+        """One sync. In the background it leaves no trace when it fails: the phone is
+        often locked then and Apple Health unreadable, and opening the app syncs anyway."""
         db = self.session_factory()
         try:
             try:
@@ -229,7 +305,8 @@ class HealthSync:
             if state is None:
                 state = HealthSyncState()
                 db.add(state)
-            state.sync_started_at = self._utc_now()
+            if not background:
+                state.sync_started_at = self._utc_now()
             db.commit()
             newest_id = db.query(func.max(Activity.id)).scalar() or 0
             result = {"added": 0, "skipped": 0}
@@ -259,6 +336,9 @@ class HealthSync:
                 )
             except Exception as error:  # noqa: BLE001 — any bridge failure is reported, never raised
                 db.rollback()
+                if background:
+                    print(f"Background sync: {error!r}", file=sys.stderr)
+                    return {**result, "error": str(error)}
                 # The anchor stays after the last finished batch: the next sync
                 # asks again from there, and what this one saved is skipped.
                 state.last_error = str(error)
@@ -340,6 +420,7 @@ class HealthSync:
                 running = self._running
             return {
                 "running": running,
+                "workouts": db.query(func.count(Activity.id)).scalar(),
                 "needs_authorization": self._needs_authorization(state),
                 "last_sync_at": state.last_sync_at if state else None,
                 "last_added": state.last_added if state else None,
